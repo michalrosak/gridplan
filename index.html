@@ -325,6 +325,12 @@
       cursor: pointer;
     }
 
+    .danger-btn.sm {
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 9px;
+    }
+
     /* Bottom Nav */
     .bottom-nav {
       position: fixed;
@@ -423,6 +429,57 @@
     }
 
     textarea { min-height: 96px; resize: vertical; }
+
+    /* Hashtag Pool */
+    .pool-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pool-add-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .pool-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag-chip-wrap {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .tag-insert-btn {
+      background: none;
+      border: none;
+      color: #ff9ec2;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 8px 5px 10px;
+      cursor: pointer;
+    }
+
+    .tag-remove-btn {
+      background: none;
+      border: none;
+      border-left: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11px;
+      padding: 5px 7px;
+      cursor: pointer;
+    }
 
     .filmstrip {
       display: flex;
@@ -530,7 +587,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
     }
 
     .toast {
@@ -570,7 +627,7 @@
     <section class="profile-header" id="profileHeader"></section>
 
     <div class="toolbar">
-      <span id="gridSummary">0 planned posts</span>
+      <span id="gridSummary">0 posts shown</span>
       <select id="statusFilter" style="width:auto;padding:4px 8px;font-size:12px;">
         <option value="all">All posts</option>
         <option value="draft">Drafts</option>
@@ -605,11 +662,11 @@
     </nav>
   </div>
 
-  <!-- Hidden File Inputs -->
-  <input type="file" id="singlePhotoInput" accept="image/*" hidden />
-  <input type="file" id="carouselPhotoInput" accept="image/*" multiple hidden />
-  <input type="file" id="avatarPhotoInput" accept="image/*" hidden />
-  <input type="file" id="backupFileInput" accept="application/json" hidden />
+  <!-- Hidden File Inputs (iOS-friendly accept for Files & Photos) -->
+  <input type="file" id="singlePhotoInput" accept="image/*,.heic,.heif,.webp,.avif,.png,.jpg,.jpeg" style="display:none;" />
+  <input type="file" id="carouselPhotoInput" accept="image/*,.heic,.heif,.webp,.avif,.png,.jpg,.jpeg" multiple style="display:none;" />
+  <input type="file" id="avatarPhotoInput" accept="image/*,.heic,.heif,.webp,.avif,.png,.jpg,.jpeg" style="display:none;" />
+  <input type="file" id="backupFileInput" accept="application/json,.json" style="display:none;" />
 
   <!-- Post / Carousel Editor Modal -->
   <div class="modal-backdrop" id="postModal">
@@ -646,6 +703,18 @@
             Caption & Hashtags (<span id="captionCount">0</span>/2200 • <span id="hashtagCount">0</span> tags)
             <textarea id="postCaption" maxlength="2200" placeholder="Write your caption and #hashtags..."></textarea>
           </label>
+
+          <div class="pool-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:12px;font-weight:700;">Hashtag Pool (Tap to insert)</span>
+              <span style="font-size:11px;color:var(--muted);" id="poolCountLabel">0 tags</span>
+            </div>
+            <div class="pool-add-row">
+              <input type="text" id="poolTagInput" placeholder="Add repeated tags (e.g. #travel, photo, reel)" />
+              <button class="secondary-btn" id="addPoolTagBtn" type="button">Add</button>
+            </div>
+            <div class="pool-chips" id="hashtagPoolChips"></div>
+          </div>
 
           <div class="row-actions">
             <button class="secondary-btn" id="copyCaptionBtn" type="button">Copy Caption</button>
@@ -746,6 +815,7 @@
           bio: 'Planning aesthetics, carousels & audio cues.\nTap any tile to edit caption & music.',
           avatarId: null,
           highlights: [{ emoji: '✦', label: 'Aesthetic' }, { emoji: '♪', label: 'Sounds' }],
+          hashtagPool: ['#feedgoals', '#visualstory', '#carousel'],
           posts: []
         }
       ]
@@ -801,7 +871,9 @@
     }
 
     function getActiveProfile() {
-      return appState.profiles.find(p => p.id === appState.activeProfileId) || appState.profiles[0];
+      const p = appState.profiles.find(pr => pr.id === appState.activeProfileId) || appState.profiles[0];
+      if (!Array.isArray(p.hashtagPool)) p.hashtagPool = [];
+      return p;
     }
 
     async function fileToImageId(file) {
@@ -838,7 +910,7 @@
       document.getElementById('profileHeader').innerHTML = `
         <div class="profile-top">
           <div class="avatar">
-            ${avUrl ? `<img src="${avUrl}" alt="Avatar" />` : `<div class="avatar-fallback">${p.handle.replace('@','').slice(0,2).toUpperCase()}</div>`}
+            ${avUrl ? `<img src="${avUrl}" alt="Avatar" />` : `<div class="avatar-fallback">${escapeHtml(p.handle.replace('@','').slice(0,2).toUpperCase() || 'IG')}</div>`}
           </div>
           <div class="stats">
             <div><div class="stat-num">${p.posts.length}</div><div class="stat-label">Posts</div></div>
@@ -869,7 +941,6 @@
       const p = getActiveProfile();
       renderTopAndProfile();
 
-      // Preload all needed images
       const ids = new Set();
       if (p.avatarId) ids.add(p.avatarId);
       p.posts.forEach(post => {
@@ -959,7 +1030,6 @@
           await reorderPosts(p, draggedPostId, postId);
         });
 
-        // Touch drag support
         tile.addEventListener('touchstart', () => {
           moved = false;
           if (appState.instantDrag) {
@@ -989,7 +1059,7 @@
           }
         }, { passive: false });
 
-        tile.addEventListener('touchend', async (e) => {
+        tile.addEventListener('touchend', async () => {
           clearTimeout(pressTimer);
           tile.classList.remove('dragging');
           const overTile = document.querySelector('.tile.drag-over');
@@ -1011,7 +1081,6 @@
       const [item] = profile.posts.splice(fromIdx, 1);
       profile.posts.splice(toIdx, 0, item);
 
-      // Keep LIVE posts pinned at the bottom of the grid
       const planned = profile.posts.filter(x => x.status !== 'live');
       const live = profile.posts.filter(x => x.status === 'live');
       profile.posts = [...planned, ...live];
@@ -1057,6 +1126,59 @@
       }
     }
 
+    function normalizeHashtag(raw) {
+      const cleaned = raw.trim().replace(/^#+/, '').replace(/[^\p{L}\p{N}_]/gu, '');
+      return cleaned ? '#' + cleaned : '';
+    }
+
+    function renderHashtagPool() {
+      const p = getActiveProfile();
+      const pool = p.hashtagPool || [];
+      document.getElementById('poolCountLabel').textContent = `${pool.length} ${pool.length === 1 ? 'tag' : 'tags'}`;
+      const container = document.getElementById('hashtagPoolChips');
+
+      if (!pool.length) {
+        container.innerHTML = `<span style="font-size:11px;color:var(--muted);">No saved tags yet. Add your most-used tags above.</span>`;
+        return;
+      }
+
+      container.innerHTML = pool.map((tag, idx) => `
+        <span class="tag-chip-wrap">
+          <button type="button" class="tag-insert-btn" onclick="insertTagToCaption(${idx})">${escapeHtml(tag)}</button>
+          <button type="button" class="tag-remove-btn" aria-label="Remove tag" onclick="removeTagFromPool(${idx})">✕</button>
+        </span>
+      `).join('');
+    }
+
+    window.insertTagToCaption = (idx) => {
+      const p = getActiveProfile();
+      const tag = p.hashtagPool?.[idx];
+      if (!tag) return;
+
+      const ta = document.getElementById('postCaption');
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? ta.value.length;
+      const before = ta.value.slice(0, start);
+      const after = ta.value.slice(end);
+      const needsLeadingSpace = before.length > 0 && !/\s$/.test(before);
+      const needsTrailingSpace = after.length > 0 && !/^\s/.test(after);
+      const insertion = `${needsLeadingSpace ? ' ' : ''}${tag}${needsTrailingSpace ? ' ' : ''}`;
+
+      ta.value = before + insertion + after;
+      const nextCursor = before.length + insertion.length;
+      ta.focus();
+      ta.setSelectionRange(nextCursor, nextCursor);
+      updateCaptionCounters();
+      showToast(`Added ${tag}`);
+    };
+
+    window.removeTagFromPool = async (idx) => {
+      const p = getActiveProfile();
+      p.hashtagPool.splice(idx, 1);
+      await saveState();
+      renderHashtagPool();
+    };
+
     async function openPostEditor(postId) {
       const p = getActiveProfile();
       const post = p.posts.find(x => x.id === postId);
@@ -1074,7 +1196,9 @@
       document.getElementById('postMusicTitle').value = post.music?.title || '';
       document.getElementById('postMusicArtist').value = post.music?.artist || '';
       document.getElementById('postMusicNote').value = post.music?.note || '';
+      document.getElementById('poolTagInput').value = '';
       updateCaptionCounters();
+      renderHashtagPool();
 
       switchEditorTab('edit');
       renderFilmstrip();
@@ -1183,16 +1307,20 @@
       document.getElementById('editDisplayName').value = p.name || '';
       document.getElementById('editBio').value = p.bio || '';
 
+      const canDelete = appState.profiles.length > 1;
       document.getElementById('profilesList').innerHTML = appState.profiles.map(prof => `
         <div class="profile-card">
           <div>
             <div style="font-weight:700;font-size:13px;">${escapeHtml(prof.handle)}</div>
             <div style="font-size:11px;color:var(--muted);">${escapeHtml(prof.name || '')} • ${prof.posts.length} posts</div>
           </div>
-          <button class="${prof.id === appState.activeProfileId ? 'chip-btn active' : 'secondary-btn'}"
-                  type="button" onclick="switchProfile('${prof.id}')">
-            ${prof.id === appState.activeProfileId ? 'Active' : 'Switch'}
-          </button>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button class="${prof.id === appState.activeProfileId ? 'chip-btn active' : 'secondary-btn'}"
+                    type="button" onclick="switchProfile('${prof.id}')">
+              ${prof.id === appState.activeProfileId ? 'Active' : 'Switch'}
+            </button>
+            ${canDelete ? `<button class="danger-btn sm" type="button" onclick="deleteProfile('${prof.id}')">Delete</button>` : ''}
+          </div>
         </div>
       `).join('');
 
@@ -1205,6 +1333,24 @@
       await renderGrid();
       await openProfilesModal();
       showToast('Switched feed');
+    };
+
+    window.deleteProfile = async (id) => {
+      if (appState.profiles.length <= 1) {
+        return showToast('Keep at least one profile');
+      }
+      const target = appState.profiles.find(pr => pr.id === id);
+      if (!target) return;
+      if (!confirm(`Delete profile ${target.handle} and all its planned posts?`)) return;
+
+      appState.profiles = appState.profiles.filter(pr => pr.id !== id);
+      if (appState.activeProfileId === id) {
+        appState.activeProfileId = appState.profiles[0].id;
+      }
+      await saveState();
+      await renderGrid();
+      await openProfilesModal();
+      showToast('Profile deleted');
     };
 
     // Event Listeners
@@ -1232,13 +1378,26 @@
         const nav = btn.dataset.nav;
         document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b === btn));
         if (nav === 'grid') renderGrid();
-        if (nav === 'single') document.getElementById('singlePhotoInput').click();
-        if (nav === 'carousel') document.getElementById('carouselPhotoInput').click();
+        if (nav === 'single') {
+          const inp = document.getElementById('singlePhotoInput');
+          inp.value = '';
+          inp.click();
+        }
+        if (nav === 'carousel') {
+          const inp = document.getElementById('carouselPhotoInput');
+          inp.value = '';
+          inp.click();
+        }
         if (nav === 'profiles') openProfilesModal();
       });
     });
 
-    document.getElementById('emptyAddBtn').addEventListener('click', () => document.getElementById('singlePhotoInput').click());
+    document.getElementById('emptyAddBtn').addEventListener('click', () => {
+      const inp = document.getElementById('singlePhotoInput');
+      inp.value = '';
+      inp.click();
+    });
+
     document.getElementById('singlePhotoInput').addEventListener('change', e => createPostsFromFiles(e.target.files, false));
     document.getElementById('carouselPhotoInput').addEventListener('change', e => createPostsFromFiles(e.target.files, true));
 
@@ -1246,16 +1405,51 @@
       if (workingSlides.length >= 10) return showToast('Max 10 slides per carousel');
       const tmp = document.createElement('input');
       tmp.type = 'file';
-      tmp.accept = 'image/*';
+      tmp.accept = 'image/*,.heic,.heif,.webp,.avif,.png,.jpg,.jpeg';
       tmp.multiple = true;
+      tmp.style.display = 'none';
+      document.body.appendChild(tmp);
       tmp.onchange = async () => {
         for (const f of Array.from(tmp.files || [])) {
           if (workingSlides.length < 10) workingSlides.push(await fileToImageId(f));
         }
         selectedSlideIdx = workingSlides.length - 1;
         renderFilmstrip();
+        tmp.remove();
       };
       tmp.click();
+    });
+
+    async function addTagsFromInput() {
+      const input = document.getElementById('poolTagInput');
+      const rawParts = input.value.split(/[\s,;\n]+/);
+      const p = getActiveProfile();
+      let addedCount = 0;
+
+      for (const part of rawParts) {
+        const tag = normalizeHashtag(part);
+        if (tag && !p.hashtagPool.includes(tag)) {
+          p.hashtagPool.push(tag);
+          addedCount++;
+        }
+      }
+
+      if (addedCount > 0) {
+        input.value = '';
+        await saveState();
+        renderHashtagPool();
+        showToast(`Added ${addedCount} ${addedCount === 1 ? 'tag' : 'tags'} to pool`);
+      } else {
+        showToast('Enter a valid tag');
+      }
+    }
+
+    document.getElementById('addPoolTagBtn').addEventListener('click', addTagsFromInput);
+    document.getElementById('poolTagInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addTagsFromInput();
+      }
     });
 
     document.getElementById('postCaption').addEventListener('input', updateCaptionCounters);
@@ -1310,7 +1504,7 @@
       const name = document.getElementById('newNameInput').value.trim() || handle;
       const id = 'p_' + Date.now();
       appState.profiles.push({
-        id, handle, name, bio: '', avatarId: null, highlights: [], posts: []
+        id, handle, name, bio: '', avatarId: null, highlights: [], hashtagPool: [], posts: []
       });
       appState.activeProfileId = id;
       document.getElementById('newHandleInput').value = '';
@@ -1330,7 +1524,12 @@
       showToast('Profile updated');
     });
 
-    document.getElementById('changeAvatarBtn').addEventListener('click', () => document.getElementById('avatarPhotoInput').click());
+    document.getElementById('changeAvatarBtn').addEventListener('click', () => {
+      const inp = document.getElementById('avatarPhotoInput');
+      inp.value = '';
+      inp.click();
+    });
+
     document.getElementById('avatarPhotoInput').addEventListener('change', async (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
@@ -1373,7 +1572,12 @@
       showToast('Backup exported');
     });
 
-    document.getElementById('importBackupBtn').addEventListener('click', () => document.getElementById('backupFileInput').click());
+    document.getElementById('importBackupBtn').addEventListener('click', () => {
+      const inp = document.getElementById('backupFileInput');
+      inp.value = '';
+      inp.click();
+    });
+
     document.getElementById('backupFileInput').addEventListener('change', async (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
