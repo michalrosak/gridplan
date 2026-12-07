@@ -1,0 +1,2391 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>GridPlan • IG Feed Planner</title>
+
+  <!-- iOS PWA Meta Tags for Home Screen Installation without Developer Account -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GridPlan" />
+  <meta name="theme-color" content="#ffffff" id="theme-color-meta" />
+  <meta name="description" content="Offline-first multi-profile Instagram feed planner PWA." />
+
+  <!-- Dynamic Apple Touch Icon & Web Manifest injected via JS -->
+  <link rel="apple-touch-icon" id="apple-touch-icon" href="" />
+  <link rel="manifest" id="pwa-manifest" href="" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', '"Inter"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            ios: {
+              bg: '#F2F2F7',
+              darkBg: '#000000',
+              card: '#FFFFFF',
+              darkCard: '#1C1C1E',
+              elevated: '#2C2C2E',
+              separator: '#E5E5EA',
+              darkSeparator: '#38383A',
+              blue: '#0095F6',
+              accent: '#E1306C',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Inter Font Fallback -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Safe Area & Mobile Native Feel */
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+    }
+
+    body {
+      overscroll-behavior-y: none;
+      user-select: none;
+      -webkit-user-select: none;
+      padding-top: var(--sat);
+      padding-bottom: calc(var(--sab) + 74px);
+    }
+
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* Hide Scrollbars cleanly */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Instagram Gradient Ring */
+    .ig-story-ring {
+      background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+      padding: 2.5px;
+    }
+
+    /* Grid Aspect Ratios */
+    .aspect-ig-portrait {
+      aspect-ratio: 3 / 4;
+    }
+    .aspect-ig-square {
+      aspect-ratio: 1 / 1;
+    }
+
+    /* Bottom Sheet Animations */
+    .sheet-backdrop {
+      transition: opacity 0.25s ease;
+    }
+    .sheet-panel {
+      transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+      padding-bottom: calc(var(--sab) + 16px);
+    }
+
+    /* Drag & Drop Visual Feedback */
+    .grid-tile {
+      transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s ease;
+      touch-action: pan-y;
+    }
+    .grid-tile.dragging-source {
+      opacity: 0.28;
+      transform: scale(0.95);
+    }
+    .grid-tile.drag-over-target {
+      outline: 2.5px solid #0095F6;
+      outline-offset: -2.5px;
+      transform: scale(0.97);
+    }
+
+    /* Floating Touch Drag Ghost */
+    #touch-drag-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%) scale(1.06);
+      box-shadow: 0 20px 35px -5px rgba(0, 0, 0, 0.45);
+      border-radius: 8px;
+      overflow: hidden;
+      opacity: 0.94;
+      transition: none;
+    }
+
+    /* Subtle iOS Glassmorphism */
+    .ios-glass {
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+  </style>
+</head>
+<body class="bg-white dark:bg-black text-zinc-900 dark:text-zinc-100 font-sans antialiased min-h-screen transition-colors duration-200">
+
+  <!-- Top iOS Navigation Bar -->
+  <header class="sticky top-0 z-30 bg-white/85 dark:bg-black/85 ios-glass border-b border-zinc-200/80 dark:border-zinc-800/80">
+    <div class="max-w-lg mx-auto px-4 h-12 flex items-center justify-between">
+      <!-- Profile Switcher Trigger -->
+      <button id="btn-open-profiles" class="flex items-center gap-1.5 py-1.5 px-2 -ml-2 rounded-xl active:bg-zinc-100 dark:active:bg-zinc-800 transition">
+        <span id="header-handle" class="font-bold text-[17px] tracking-tight truncate max-w-[190px]">loading...</span>
+        <svg class="w-4 h-4 text-zinc-600 dark:text-zinc-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      <!-- Right Action Icons -->
+      <div class="flex items-center gap-1">
+        <!-- Aspect Ratio Toggle (3:4 vs 1:1) -->
+        <button id="btn-toggle-ratio" title="Toggle 3:4 Portrait / 1:1 Square Grid" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 active:scale-95 transition">
+          3:4
+        </button>
+
+        <!-- Batch Upload Trigger -->
+        <button id="btn-header-add" title="Add Posts" class="p-2 rounded-xl active:bg-zinc-100 dark:active:bg-zinc-800 transition">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="18" height="18" rx="5" />
+            <path stroke-linecap="round" d="M12 8v8m-4-4h8" />
+          </svg>
+        </button>
+
+        <!-- Settings & Backup -->
+        <button id="btn-open-settings" title="Settings & PWA Info" class="p-2 -mr-2 rounded-xl active:bg-zinc-100 dark:active:bg-zinc-800 transition">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Mobile Container -->
+  <main class="max-w-lg mx-auto">
+
+    <!-- iOS Safari Install Banner (Dismissible, shows when not in standalone PWA mode) -->
+    <div id="ios-install-banner" class="hidden mx-3 mt-3 p-3 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 flex items-center justify-center text-white shrink-0 shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+        </div>
+        <div class="text-xs leading-snug">
+          <p class="font-semibold text-zinc-900 dark:text-white">Install on iPhone Home Screen</p>
+          <p class="text-zinc-500 dark:text-zinc-400">Tap <span class="font-medium text-zinc-700 dark:text-zinc-300">Share</span> → <span class="font-medium text-zinc-700 dark:text-zinc-300">Add to Home Screen</span> for full-screen app mode.</p>
+        </div>
+      </div>
+      <button id="btn-dismiss-banner" class="p-1.5 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Instagram Authentic Profile Header -->
+    <section class="px-4 pt-4 pb-3">
+      <div class="flex items-center gap-5">
+        <!-- Avatar with Story Ring -->
+        <button id="btn-edit-profile-avatar" class="relative group shrink-0">
+          <div class="w-20 h-20 rounded-full ig-story-ring">
+            <div class="w-full h-full rounded-full bg-white dark:bg-black p-[2.5px]">
+              <img id="profile-avatar-img" src="" alt="Profile Avatar" class="w-full h-full rounded-full object-cover bg-zinc-200 dark:bg-zinc-800" />
+            </div>
+          </div>
+          <span class="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-ios-blue text-white flex items-center justify-center border-2 border-white dark:border-black shadow">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+          </span>
+        </button>
+
+        <!-- Stats -->
+        <div class="flex-1 flex justify-around text-center">
+          <div>
+            <div id="stat-posts" class="font-bold text-[17px] leading-tight">0</div>
+            <div class="text-xs text-zinc-500 dark:text-zinc-400">Posts</div>
+          </div>
+          <div>
+            <div id="stat-drafts" class="font-bold text-[17px] leading-tight text-ios-blue">0</div>
+            <div class="text-xs text-zinc-500 dark:text-zinc-400">Planned</div>
+          </div>
+          <div>
+            <div id="stat-followers" class="font-bold text-[17px] leading-tight">12.4K</div>
+            <div class="text-xs text-zinc-500 dark:text-zinc-400">Followers</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Display Name & Bio -->
+      <div class="mt-3">
+        <div id="profile-name" class="font-semibold text-sm">Creative Studio</div>
+        <p id="profile-bio" class="text-[13px] leading-relaxed text-zinc-700 dark:text-zinc-300 whitespace-pre-line mt-0.5">Visual storytelling & curated aesthetics.</p>
+      </div>
+
+      <!-- Profile Action Buttons -->
+      <div class="mt-3.5 grid grid-cols-2 gap-2">
+        <button id="btn-edit-profile" class="py-1.5 px-3 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 font-semibold text-[13px] transition active:scale-[0.99]">
+          Edit profile
+        </button>
+        <button id="btn-quick-upload" class="py-1.5 px-3 rounded-lg bg-ios-blue text-white hover:bg-blue-500 font-semibold text-[13px] transition active:scale-[0.99] flex items-center justify-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          Add Photos
+        </button>
+      </div>
+
+      <!-- Story Highlights Mockup Strip -->
+      <div id="highlights-strip" class="mt-4 flex items-center gap-4 overflow-x-auto no-scrollbar pb-1">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- Grid Filter & Drag Hint Bar -->
+    <div class="border-t border-zinc-200 dark:border-zinc-800">
+      <div class="grid grid-cols-3 text-center">
+        <button data-filter="all" class="filter-tab py-2.5 border-b-2 border-zinc-900 dark:border-white text-zinc-900 dark:text-white flex items-center justify-center gap-1.5 text-xs font-semibold transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z" />
+          </svg>
+          <span>Full Grid</span>
+        </button>
+        <button data-filter="draft" class="filter-tab py-2.5 border-b-2 border-transparent text-zinc-400 dark:text-zinc-500 flex items-center justify-center gap-1.5 text-xs font-semibold transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path stroke-linecap="round" d="M12 7v5l3 2" />
+          </svg>
+          <span>Planned Only</span>
+        </button>
+        <button id="btn-toggle-reorder-mode" class="py-2.5 border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 flex items-center justify-center gap-1 text-xs font-semibold transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+          </svg>
+          <span id="reorder-mode-label">Drag: Hold</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Helper Banner for Reordering -->
+    <div id="reorder-banner" class="bg-zinc-50 dark:bg-zinc-900/70 px-4 py-1.5 text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center justify-between border-b border-zinc-200/60 dark:border-zinc-800/60">
+      <span>Hold & drag any planned post to rearrange • Tap to edit</span>
+      <span id="grid-count-badge" class="font-medium text-zinc-700 dark:text-zinc-300"></span>
+    </div>
+
+    <!-- 3-Column Instagram Feed Grid -->
+    <section id="feed-grid" class="grid grid-cols-3 gap-[2px] bg-zinc-200/40 dark:bg-zinc-900/40 min-h-[340px]">
+      <!-- Grid tiles rendered via JS -->
+    </section>
+
+    <!-- Empty State -->
+    <div id="empty-feed-state" class="hidden py-16 px-6 text-center">
+      <div class="w-16 h-16 mx-auto rounded-full bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center text-zinc-400 mb-3">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="18" height="18" rx="4" />
+          <circle cx="8.5" cy="8.5" r="1.5" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 15l-5-5L5 21" />
+        </svg>
+      </div>
+      <h3 class="font-semibold text-base">No posts in this feed yet</h3>
+      <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1 max-w-xs mx-auto">Upload photos in batches to preview your aesthetic and drag tiles to plan the perfect grid.</p>
+      <button id="btn-empty-upload" class="mt-4 px-5 py-2.5 rounded-xl bg-ios-blue text-white text-sm font-semibold shadow-sm active:scale-95 transition">
+        Select Photos from Library
+      </button>
+    </div>
+
+  </main>
+
+  <!-- Hidden Multi-File Input -->
+  <input type="file" id="batch-file-input" accept="image/*" multiple class="hidden" />
+  <input type="file" id="carousel-add-input" accept="image/*" multiple class="hidden" />
+  <input type="file" id="avatar-file-input" accept="image/*" class="hidden" />
+  <input type="file" id="backup-file-input" accept="application/json" class="hidden" />
+
+  <!-- Bottom Floating iOS Tab Bar -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/90 dark:bg-black/90 ios-glass border-t border-zinc-200/80 dark:border-zinc-800/80" style="padding-bottom: var(--sab);">
+    <div class="max-w-lg mx-auto h-14 px-6 flex items-center justify-between">
+      <button id="nav-grid" class="flex flex-col items-center justify-center text-zinc-900 dark:text-white p-1">
+        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M3 3h7v7H3V3zm11 0h7v7h-7V3zM3 14h7v7H3v-7zm11 0h7v7h-7v-7z" />
+        </svg>
+        <span class="text-[10px] font-medium mt-0.5">Grid</span>
+      </button>
+
+      <div class="flex items-center gap-2.5">
+        <button id="nav-add" title="Add Individual Posts" class="flex items-center justify-center w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 text-white shadow-md active:scale-95 transition">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+        </button>
+        <button id="nav-add-carousel" title="New Carousel Post" class="flex items-center gap-1.5 px-3.5 h-11 rounded-2xl bg-zinc-900 dark:bg-zinc-800 text-white text-xs font-semibold shadow-md active:scale-95 transition">
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M4 6h12a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2zm16-4H8v2h12v12h2V4a2 2 0 00-2-2z"/>
+          </svg>
+          <span>Carousel</span>
+        </button>
+      </div>
+
+      <button id="nav-profiles" class="flex flex-col items-center justify-center text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white p-1">
+        <img id="nav-profile-thumb" src="" alt="Profile" class="w-6 h-6 rounded-full object-cover ring-1 ring-zinc-300 dark:ring-zinc-700" />
+        <span class="text-[10px] font-medium mt-0.5">Feeds</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ========================================================= -->
+  <!-- iOS BOTTOM SHEET 3: POST EDITOR & IG PREVIEW (CAROUSEL, CAPTION, MUSIC) -->
+  <!-- ========================================================= -->
+  <div id="sheet-post-editor" class="fixed inset-0 z-50 hidden">
+    <div class="sheet-backdrop absolute inset-0 bg-black/50 opacity-0" data-close="sheet-post-editor"></div>
+    <div class="sheet-panel absolute bottom-0 inset-x-0 max-w-lg mx-auto bg-white dark:bg-zinc-900 rounded-t-3xl shadow-2xl transform translate-y-full max-h-[94vh] flex flex-col">
+      <div class="pt-3 pb-2 flex justify-center">
+        <div class="w-10 h-1.5 rounded-full bg-zinc-300 dark:bg-zinc-700"></div>
+      </div>
+
+      <div class="px-5 pb-3 flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800">
+        <button data-close="sheet-post-editor" class="text-zinc-500 text-sm font-medium">Cancel</button>
+        <div class="flex items-center gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800">
+          <button type="button" id="tab-post-edit" class="px-3 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-zinc-700 shadow-sm transition">Edit Plan</button>
+          <button type="button" id="tab-post-preview" class="px-3 py-1 rounded-lg text-xs font-semibold text-zinc-500 dark:text-zinc-400 transition">IG Preview</button>
+        </div>
+        <button id="btn-save-post" class="text-ios-blue font-bold text-sm">Save</button>
+      </div>
+
+      <!-- TAB 1: EDIT POST PLAN -->
+      <div id="post-editor-edit-pane" class="p-5 space-y-4 overflow-y-auto">
+        <!-- Carousel / Slide Viewer & Manager -->
+        <div class="space-y-2.5">
+          <div class="relative w-full max-w-[270px] mx-auto aspect-ig-portrait rounded-2xl overflow-hidden bg-zinc-100 dark:bg-zinc-800 shadow-md group" id="editor-carousel-stage">
+            <img id="editor-post-img" src="" alt="Slide Preview" class="w-full h-full object-cover select-none" />
+
+            <!-- Top-right slide counter pill -->
+            <div id="editor-slide-counter" class="hidden absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-black/70 text-white text-[11px] font-semibold backdrop-blur-sm">
+              1/1
+            </div>
+
+            <!-- Left / Right Slide Arrows -->
+            <button type="button" id="btn-editor-prev-slide" class="hidden absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center backdrop-blur-sm active:scale-90 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button type="button" id="btn-editor-next-slide" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center backdrop-blur-sm active:scale-90 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+
+            <!-- Pagination Dots -->
+            <div id="editor-slide-dots" class="hidden absolute bottom-2.5 inset-x-0 flex items-center justify-center gap-1.5"></div>
+          </div>
+
+          <!-- Carousel Filmstrip & Controls -->
+          <div class="rounded-2xl bg-zinc-100/80 dark:bg-zinc-800/70 p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">Carousel Slides (<span id="carousel-count-label">1</span>)</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" id="btn-slide-left" class="px-2 py-1 rounded-lg bg-white dark:bg-zinc-700 text-[11px] font-semibold shadow-sm disabled:opacity-40" title="Move Slide Earlier">← Move</button>
+                <button type="button" id="btn-slide-right" class="px-2 py-1 rounded-lg bg-white dark:bg-zinc-700 text-[11px] font-semibold shadow-sm disabled:opacity-40" title="Move Slide Later">Move →</button>
+                <button type="button" id="btn-slide-remove" class="px-2 py-1 rounded-lg bg-red-500/10 text-red-500 text-[11px] font-semibold disabled:opacity-40" title="Remove Current Slide">Remove</button>
+              </div>
+            </div>
+            <div id="carousel-filmstrip" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+              <!-- Slide thumbnails + Add Slide button rendered here -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Status & Target Date -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-zinc-500 uppercase tracking-wider mb-1">Post Status</label>
+            <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800">
+              <button type="button" id="status-btn-draft" class="py-1.5 text-xs font-semibold rounded-lg transition">Planned</button>
+              <button type="button" id="status-btn-published" class="py-1.5 text-xs font-semibold rounded-lg transition">Published</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-zinc-500 uppercase tracking-wider mb-1">Target Date / Time</label>
+            <input id="input-post-date" type="datetime-local" class="w-full rounded-xl bg-zinc-100 dark:bg-zinc-800 px-2.5 py-2 text-xs focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- Music / Audio Planning Section -->
+        <div class="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-gradient-to-tr from-pink-500 to-amber-500 text-white flex items-center justify-center">
+                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+              </span>
+              <span class="text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">Music & Audio Plan</span>
+            </div>
+            <button type="button" id="btn-clear-music" class="text-[11px] text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200">Clear</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <input id="input-music-title" type="text" placeholder="Track title (e.g. Golden Hour)" class="w-full rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 py-2 text-xs focus:outline-none" />
+            </div>
+            <div>
+              <input id="input-music-artist" type="text" placeholder="Artist / Audio creator" class="w-full rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 py-2 text-xs focus:outline-none" />
+            </div>
+          </div>
+          <div>
+            <input id="input-music-notes" type="text" placeholder="Start timestamp or audio vibe (e.g. 0:15 chorus • Trending sound)" class="w-full rounded-xl bg-zinc-100 dark:bg-zinc-800 px-3 py-2 text-xs focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- Future Caption & Hashtags Editor with Live Counters -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Future Caption</label>
+            <div class="flex items-center gap-3">
+              <span id="caption-counters" class="text-[11px] font-medium text-zinc-400">0 / 2,200 • 0 tags</span>
+              <button type="button" id="btn-copy-caption" class="px-2.5 py-1 rounded-lg bg-ios-blue/10 text-ios-blue text-xs font-semibold active:opacity-70">Copy Caption</button>
+            </div>
+          </div>
+          <textarea id="input-post-caption" rows="4" maxlength="2200" placeholder="Write your Instagram caption..." class="w-full rounded-xl bg-zinc-100 dark:bg-zinc-800 p-3 text-sm focus:outline-none resize-none"></textarea>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-zinc-500 uppercase tracking-wider mb-1">Hashtags & First Comment Notes</label>
+            <textarea id="input-post-hashtags" rows="2" placeholder="#minimal #design #editorial" class="w-full rounded-xl bg-zinc-100 dark:bg-zinc-800 p-3 text-xs text-ios-blue focus:outline-none resize-none"></textarea>
+          </div>
+        </div>
+
+        <!-- Quick Actions: Move to Top, Duplicate, Delete -->
+        <div class="grid grid-cols-3 gap-2 pt-1">
+          <button type="button" id="btn-post-top" class="py-2.5 px-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold flex items-center justify-center gap-1 active:scale-95 transition">
+            <span>Move to Top</span>
+          </button>
+          <button type="button" id="btn-post-duplicate" class="py-2.5 px-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold flex items-center justify-center gap-1 active:scale-95 transition">
+            <span>Duplicate</span>
+          </button>
+          <button type="button" id="btn-post-delete" class="py-2.5 px-2 rounded-xl bg-red-500/10 text-red-500 text-xs font-semibold flex items-center justify-center gap-1 active:scale-95 transition">
+            <span>Delete</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 2: AUTHENTIC INSTAGRAM POST PREVIEW -->
+      <div id="post-editor-preview-pane" class="hidden overflow-y-auto pb-6">
+        <!-- IG Post Header with Profile & Music Pill -->
+        <div class="px-4 py-2.5 flex items-center justify-between">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img id="preview-avatar" src="" alt="Avatar" class="w-8 h-8 rounded-full object-cover shrink-0" />
+            <div class="min-w-0">
+              <div id="preview-handle" class="font-bold text-xs truncate">handle</div>
+              <!-- Music Pill Badge -->
+              <div id="preview-music-pill" class="hidden flex items-center gap-1 text-[11px] text-zinc-600 dark:text-zinc-300 truncate mt-0.5">
+                <svg class="w-3 h-3 shrink-0 text-zinc-800 dark:text-zinc-200" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                <span id="preview-music-text" class="truncate font-medium">Track • Artist</span>
+              </div>
+            </div>
+          </div>
+          <span id="preview-date-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500">Draft</span>
+        </div>
+
+        <!-- Swipeable / Clickable IG Post Image Stage -->
+        <div id="preview-carousel-stage" class="relative w-full aspect-ig-portrait bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+          <img id="preview-post-img" src="" alt="IG Post Preview" class="w-full h-full object-cover select-none" />
+          <div id="preview-slide-counter" class="hidden absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-black/70 text-white text-xs font-semibold backdrop-blur-sm">
+            1/1
+          </div>
+          <button type="button" id="btn-preview-prev-slide" class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 text-white flex items-center justify-center backdrop-blur-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <button type="button" id="btn-preview-next-slide" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 text-white flex items-center justify-center backdrop-blur-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+
+        <!-- IG Action Icons & Carousel Dots -->
+        <div class="px-4 pt-3 pb-1 flex items-center justify-between">
+          <div class="flex items-center gap-4">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+          </div>
+          <div id="preview-slide-dots" class="flex items-center gap-1.5"></div>
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
+        </div>
+
+        <!-- Music Note Callout Banner if notes exist -->
+        <div id="preview-music-note-box" class="hidden mx-4 mt-2 px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800/90 flex items-center gap-2 text-xs">
+          <span class="text-pink-500 font-bold">♪ Audio Plan:</span>
+          <span id="preview-music-note-detail" class="text-zinc-600 dark:text-zinc-300 truncate"></span>
+        </div>
+
+        <!-- Caption & Hashtags Readout -->
+        <div class="px-4 pt-2 text-[13px] leading-relaxed">
+          <p class="whitespace-pre-line">
+            <span id="preview-caption-handle" class="font-bold mr-1">handle</span>
+            <span id="preview-caption-body" class="text-zinc-800 dark:text-zinc-200"></span>
+          </p>
+          <p id="preview-hashtags-body" class="text-ios-blue text-xs mt-1.5 whitespace-pre-line"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- iOS BOTTOM SHEET 3: POST EDITOR (CAPTION, PIN, SCHEDULE)  -->
+  <!-- ========================================================= -->
+  <div id="sheet-post-editor" class="fixed inset-0 z-50 hidden">
+    <div class="sheet-backdrop absolute inset-0 bg-black/50 opacity-0" data-close="sheet-post-editor"></div>
+    <div class="sheet-panel absolute bottom-0 inset-x-0 max-w-lg mx-auto bg-white dark:bg-zinc-900 rounded-t-3xl shadow-2xl transform translate-y-full max-h-[92vh] flex flex-col">
+      <div class="pt-3 pb-2 flex justify-center">
+        <div class="w-10 h-1.5 rounded-full bg-zinc-300 dark:bg-zinc-700"></div>
+      </div>
+
+      <div class="px-5 pb-3 flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800">
+        <button data-close="sheet-post-editor" class="text-zinc-500 text-sm font-medium">Cancel</button>
+        <h2 class="font-bold text-base">Plan Post</h2>
+        <button id="btn-save-post" class="text-ios-blue font-bold text-sm">Save</button>
+      </div>
+
+      <div class="p-5 space-y-4 overflow-y-auto">
+        <!-- Image Preview & Status Toggle -->
+        <div class="flex gap-4 items-start">
+          <img id="editor-post-img" src="" alt="Post Preview" class="w-24 h-32 rounded-xl object-cover bg-zinc-200 dark:bg-zinc-800 shrink-0 shadow-sm" />
+          <div class="flex-1 space-y-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-zinc-500 uppercase tracking-wider mb-1">Post Status</label>
+              <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800">
+                <button type="button" id="status-btn-draft" class="py-1.5 text-xs font-semibold rounded-lg transition">Planned</button>
+                <button type="button" id="status-btn-published" class="py-1.5 text-xs font-semibold rounded-lg transition">Published</button>
+              </div>
+              <p class="text-[11px] text-zinc-400 mt-1">Published posts stay pinned at the bottom so planned posts rearrange above them.</p>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-zinc-500 uppercase tracking-wider mb-1">Target Date / Time</label>
+              <input id="input-post-date" type="datetime-local" class="w-full rounded-xl bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1.5 text-xs focus:outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Caption -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Caption</label>
+            <button type="button" id="btn-copy-caption" class="text-xs font-semibold text-ios-blue active:opacity-70">Copy Caption + Tags</button>
+          </div>
+          <textarea id="input-post-caption" rows="4" placeholder="Write your Instagram caption..." class="w-full rounded-xl bg-zinc-100 dark:bg-zinc-800 p-3 text-sm focus:outline-none resize-none"></textarea>
+        </div>
+
+        <!-- Hashtags -->
+        <div>
+          <label class="block text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-1">Hashtags & Notes</label>
+          <textarea id="input-post-hashtags" rows="2" placeholder="#minimal #design #editorial" class="w-full rounded-xl bg-zinc-100 dark:bg-zinc-800 p-3 text-xs text-ios-blue focus:outline-none resize-none"></textarea>
+        </div>
+
+        <!-- Quick Actions: Move to Top, Duplicate, Delete -->
+        <div class="grid grid-cols-3 gap-2 pt-1">
+          <button type="button" id="btn-post-top" class="py-2.5 px-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold flex items-center justify-center gap-1 active:scale-95 transition">
+            <span>Move to Top</span>
+          </button>
+          <button type="button" id="btn-post-duplicate" class="py-2.5 px-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold flex items-center justify-center gap-1 active:scale-95 transition">
+            <span>Duplicate</span>
+          </button>
+          <button type="button" id="btn-post-delete" class="py-2.5 px-2 rounded-xl bg-red-500/10 text-red-500 text-xs font-semibold flex items-center justify-center gap-1 active:scale-95 transition">
+            <span>Delete</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- iOS BOTTOM SHEET 4: SETTINGS, THEME & JSON BACKUP         -->
+  <!-- ========================================================= -->
+  <div id="sheet-settings" class="fixed inset-0 z-50 hidden">
+    <div class="sheet-backdrop absolute inset-0 bg-black/50 opacity-0" data-close="sheet-settings"></div>
+    <div class="sheet-panel absolute bottom-0 inset-x-0 max-w-lg mx-auto bg-white dark:bg-zinc-900 rounded-t-3xl shadow-2xl transform translate-y-full max-h-[88vh] flex flex-col">
+      <div class="pt-3 pb-2 flex justify-center">
+        <div class="w-10 h-1.5 rounded-full bg-zinc-300 dark:bg-zinc-700"></div>
+      </div>
+
+      <div class="px-5 pb-3 flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800">
+        <h2 class="font-bold text-lg">Settings & Offline Backup</h2>
+        <button data-close="sheet-settings" class="text-ios-blue font-semibold text-sm">Done</button>
+      </div>
+
+      <div class="p-5 space-y-5 overflow-y-auto">
+        <!-- Appearance -->
+        <div class="rounded-2xl bg-zinc-100 dark:bg-zinc-800/80 p-4 flex items-center justify-between">
+          <div>
+            <div class="font-semibold text-sm">Dark Mode</div>
+            <div class="text-xs text-zinc-500 dark:text-zinc-400">Preview your feed in Instagram dark theme</div>
+          </div>
+          <button id="btn-toggle-dark" class="w-12 h-7 rounded-full bg-zinc-300 dark:bg-ios-blue p-0.5 transition-colors relative">
+            <span id="dark-toggle-knob" class="block w-6 h-6 rounded-full bg-white shadow transform transition-transform dark:translate-x-5"></span>
+          </button>
+        </div>
+
+        <!-- Backup & Restore -->
+        <div class="space-y-2">
+          <h3 class="text-xs font-semibold text-zinc-500 uppercase tracking-wider px-1">Offline Data & iOS Backup</h3>
+          <p class="text-xs text-zinc-500 dark:text-zinc-400 px-1 leading-relaxed">
+            All photos and profiles are stored locally in your device's IndexedDB. Export a JSON backup anytime to transfer between devices or safeguard your feeds.
+          </p>
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <button id="btn-export-backup" class="py-3 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition">
+              <svg class="w-4 h-4 text-ios-blue" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              Export Backup
+            </button>
+            <button id="btn-import-backup" class="py-3 px-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition">
+              <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              Import Backup
+            </button>
+          </div>
+        </div>
+
+        <!-- iPhone Installation Guide -->
+        <div class="rounded-2xl border border-zinc-200 dark:border-zinc-800 p-4 space-y-2">
+          <div class="font-semibold text-sm flex items-center gap-2">
+            <span>Install as iPhone App (No App Store)</span>
+          </div>
+          <ol class="text-xs text-zinc-600 dark:text-zinc-400 space-y-1.5 list-decimal list-inside leading-relaxed">
+            <li>Open this page in <strong>Safari</strong> on your iPhone.</li>
+            <li>Tap the <strong>Share</strong> icon at the bottom of Safari.</li>
+            <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+            <li>Launch <strong>GridPlan</strong> from your Home Screen for a full-screen offline iOS experience.</li>
+          </ol>
+        </div>
+
+        <!-- Seed Sample Posts -->
+        <button id="btn-add-demo-posts" class="w-full py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-600 dark:text-zinc-300 active:bg-zinc-100 dark:active:bg-zinc-800 transition">
+          Add Sample Aesthetic Posts to Current Feed
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- iOS Toast Notification -->
+  <div id="ios-toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[100] pointer-events-none opacity-0 transition-all duration-200 transform -translate-y-2">
+    <div class="px-4 py-2 rounded-full bg-zinc-900/90 dark:bg-zinc-100/95 text-white dark:text-zinc-900 text-xs font-semibold shadow-lg ios-glass flex items-center gap-2">
+      <span id="toast-message">Saved</span>
+    </div>
+  </div>
+
+  <!-- Confirmation Dialog Modal (Custom replacement for confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-[90] hidden items-center justify-center p-6 bg-black/50 ios-glass">
+    <div class="w-full max-w-xs rounded-2xl bg-white dark:bg-zinc-900 overflow-hidden shadow-2xl text-center">
+      <div class="p-5">
+        <h3 id="confirm-title" class="font-bold text-base">Are you sure?</h3>
+        <p id="confirm-desc" class="text-xs text-zinc-500 dark:text-zinc-400 mt-1.5 leading-relaxed">This action cannot be undone.</p>
+      </div>
+      <div class="grid grid-cols-2 border-t border-zinc-200 dark:border-zinc-800">
+        <button id="confirm-cancel" class="py-3 text-sm font-medium text-zinc-500 border-r border-zinc-200 dark:border-zinc-800 active:bg-zinc-100 dark:active:bg-zinc-800">Cancel</button>
+        <button id="confirm-ok" class="py-3 text-sm font-bold text-red-500 active:bg-zinc-100 dark:active:bg-zinc-800">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * GRIDPLAN PWA — OFFLINE-FIRST MULTI-PROFILE INSTAGRAM FEED PLANNER
+     * ============================================================================
+     * Architecture:
+     * 1. Dynamic PWA Manifest & Apple Touch Icon generator (Canvas -> PNG DataURL)
+     * 2. IndexedDB Storage Engine (`GridPlanDB`) for high-res offline images & profiles
+     * 3. Multi-Profile State Manager (Switch, Create, Edit, Delete profiles)
+     * 4. Grid Renderer with Published Post Pinning & 3:4 / 1:1 Aspect Ratio Toggle
+     * 5. Unified Touch (Long-Press + Instant Mode) & Desktop HTML5 Drag-and-Drop
+     * 6. JSON Backup Export / Import & Custom iOS Bottom Sheet System
+     */
+
+    // ---------------------------------------------------------------------------
+    // 1. DYNAMIC PWA MANIFEST & APPLE TOUCH ICON SETUP
+    // ---------------------------------------------------------------------------
+    (function setupPWA() {
+      try {
+        // Generate crisp 512x512 gradient app icon on canvas for iOS Home Screen
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        const grad = ctx.createLinearGradient(0, 512, 512, 0);
+        grad.addColorStop(0, '#F58529');
+        grad.addColorStop(0.35, '#DD2A7B');
+        grad.addColorStop(0.7, '#8134AF');
+        grad.addColorStop(1, '#515BD4');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Draw minimalist 3x3 feed grid glyph
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        const pad = 112;
+        const gap = 16;
+        const cell = (512 - pad * 2 - gap * 2) / 3;
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 3; c++) {
+            const x = pad + c * (cell + gap);
+            const y = pad + r * (cell + gap);
+            ctx.beginPath();
+            ctx.roundRect(x, y, cell, cell, 14);
+            ctx.fill();
+          }
+        }
+
+        const iconDataUrl = canvas.toDataURL('image/png');
+        document.getElementById('apple-touch-icon').href = iconDataUrl;
+
+        const manifest = {
+          name: 'GridPlan • IG Feed Planner',
+          short_name: 'GridPlan',
+          description: 'Offline-first multi-profile Instagram visual feed planner.',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#000000',
+          theme_color: '#ffffff',
+          orientation: 'portrait',
+          icons: [
+            { src: iconDataUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        document.getElementById('pwa-manifest').href = URL.createObjectURL(manifestBlob);
+      } catch (e) {
+        console.warn('PWA icon/manifest setup skipped:', e);
+      }
+    })();
+
+    // ---------------------------------------------------------------------------
+    // 2. INDEXEDDB STORAGE LAYER (OFFLINE PERSISTENCE FOR HIGH-RES IMAGES)
+    // ---------------------------------------------------------------------------
+    const DB_NAME = 'GridPlanPWA_DB';
+    const DB_VERSION = 1;
+
+    const Storage = {
+      db: null,
+
+      async init() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains('profiles')) {
+              db.createObjectStore('profiles', { keyPath: 'id' });
+            }
+            if (!db.objectStoreNames.contains('posts')) {
+              const postStore = db.createObjectStore('posts', { keyPath: 'id' });
+              postStore.createIndex('profileId', 'profileId', { unique: false });
+            }
+            if (!db.objectStoreNames.contains('meta')) {
+              db.createObjectStore('meta', { keyPath: 'key' });
+            }
+          };
+          req.onsuccess = (e) => {
+            this.db = e.target.result;
+            resolve();
+          };
+          req.onerror = (e) => reject(e.target.error);
+        });
+      },
+
+      async tx(storeName, mode, fn) {
+        return new Promise((resolve, reject) => {
+          const transaction = this.db.transaction(storeName, mode);
+          const store = transaction.objectStore(storeName);
+          const request = fn(store);
+          transaction.oncomplete = () => resolve(request ? request.result : undefined);
+          transaction.onerror = () => reject(transaction.error);
+        });
+      },
+
+      getAllProfiles() {
+        return this.tx('profiles', 'readonly', (s) => s.getAll());
+      },
+      saveProfile(profile) {
+        return this.tx('profiles', 'readwrite', (s) => s.put(profile));
+      },
+      deleteProfile(id) {
+        return this.tx('profiles', 'readwrite', (s) => s.delete(id));
+      },
+
+      getPostsByProfile(profileId) {
+        return new Promise((resolve, reject) => {
+          const transaction = this.db.transaction('posts', 'readonly');
+          const store = transaction.objectStore('posts');
+          const index = store.index('profileId');
+          const req = index.getAll(profileId);
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+      },
+      getAllPosts() {
+        return this.tx('posts', 'readonly', (s) => s.getAll());
+      },
+      savePost(post) {
+        return this.tx('posts', 'readwrite', (s) => s.put(post));
+      },
+      savePostsBulk(posts) {
+        return new Promise((resolve, reject) => {
+          const transaction = this.db.transaction('posts', 'readwrite');
+          const store = transaction.objectStore('posts');
+          posts.forEach((p) => store.put(p));
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error);
+        });
+      },
+      deletePost(id) {
+        return this.tx('posts', 'readwrite', (s) => s.delete(id));
+      },
+
+      async getMeta(key, defaultVal = null) {
+        const res = await this.tx('meta', 'readonly', (s) => s.get(key));
+        return res ? res.value : defaultVal;
+      },
+      setMeta(key, value) {
+        return this.tx('meta', 'readwrite', (s) => s.put({ key, value }));
+      }
+    };
+
+    // ---------------------------------------------------------------------------
+    // 3. SAMPLE DATA & IMAGE COMPRESSION UTILITIES
+    // ---------------------------------------------------------------------------
+    function generateAestheticSVG(bg1, bg2, label, accent = '#ffffff') {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${bg1}"/>
+            <stop offset="100%" stop-color="${bg2}"/>
+          </linearGradient>
+        </defs>
+        <rect width="600" height="800" fill="url(#g)"/>
+        <circle cx="300" cy="360" r="140" fill="${accent}" fill-opacity="0.14"/>
+        <text x="300" y="410" font-family="-apple-system, sans-serif" font-size="34" font-weight="600" fill="${accent}" fill-opacity="0.88" text-anchor="middle" letter-spacing="4">${label}</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function generateAvatarSVG(bg1, bg2, initials) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+        <defs>
+          <linearGradient id="av" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${bg1}"/>
+            <stop offset="100%" stop-color="${bg2}"/>
+          </linearGradient>
+        </defs>
+        <rect width="240" height="240" fill="url(#av)"/>
+        <text x="120" y="138" font-family="-apple-system, sans-serif" font-size="76" font-weight="700" fill="#ffffff" text-anchor="middle">${initials}</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    // Resize & optimize uploaded images so iOS Safari IndexedDB stores dozens of photos effortlessly
+    function processImageFile(file, maxDim = 1080, quality = 0.84) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width > height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function createSamplePostsForProfile(profileId) {
+      const presets = [
+        {
+          bg1: '#EAE4DC',
+          bg2: '#D5C9B8',
+          label: '01 • CAROUSEL',
+          extraSlides: [
+            { bg1: '#DFD6C9', bg2: '#C7B8A1', label: '01B • DETAIL' },
+            { bg1: '#F3EFEA', bg2: '#DED5C8', label: '01C • TEXTURE' }
+          ],
+          status: 'draft',
+          caption: 'Morning light through linen curtains — swipe for close-up textures.',
+          tags: '#minimalism #interiors #neutraltones',
+          music: { title: 'Clair de Lune (Minimal Edit)', artist: 'Studio Piano', notes: '0:12 soft swell' }
+        },
+        {
+          bg1: '#2C3539',
+          bg2: '#1A1F22',
+          label: '02 • MONOLITH',
+          status: 'draft',
+          caption: 'Brutalist shadows at golden hour.',
+          tags: '#architecture #editorial #shadows',
+          music: { title: 'Midnight Echoes', artist: 'Kiasmos', notes: '0:45 beat drop' }
+        },
+        {
+          bg1: '#D8C3A5',
+          bg2: '#B89F7D',
+          label: '03 • CERAMICS',
+          status: 'draft',
+          caption: 'Hand-thrown stoneware collection.',
+          tags: '#ceramics #slowliving #craft',
+          music: null
+        },
+        {
+          bg1: '#8E9AAF',
+          bg2: '#5C677D',
+          label: '04 • COASTAL',
+          status: 'published',
+          caption: 'Mediterranean horizon in November.',
+          tags: '#mediterranean #travel #calm',
+          music: null
+        },
+        {
+          bg1: '#CB997E',
+          bg2: '#A5755A',
+          label: '05 • TERRACOTTA',
+          status: 'published',
+          caption: 'Warm earthy palettes for autumn.',
+          tags: '#colorpalette #warmth #design',
+          music: null
+        },
+        {
+          bg1: '#A3B18A',
+          bg2: '#588157',
+          label: '06 • BOTANICAL',
+          status: 'published',
+          caption: 'Olive groves & afternoon stillness.',
+          tags: '#botanical #nature #aesthetic',
+          music: null
+        }
+      ];
+      return presets.map((p, idx) => {
+        const slides = [generateAestheticSVG(p.bg1, p.bg2, p.label)];
+        if (p.extraSlides) {
+          p.extraSlides.forEach((s) => slides.push(generateAestheticSVG(s.bg1, s.bg2, s.label)));
+        }
+        return {
+          id: 'post_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 6),
+          profileId,
+          imageData: slides[0],
+          images: slides,
+          caption: p.caption,
+          hashtags: p.tags,
+          music: p.music || { title: '', artist: '', notes: '' },
+          scheduledDate: '',
+          status: p.status,
+          order: idx
+        };
+      });
+    }
+
+    // Normalize legacy single-image posts into multi-slide `images[]` arrays cleanly
+    function normalizePost(post) {
+      if (!Array.isArray(post.images) || post.images.length === 0) {
+        post.images = post.imageData ? [post.imageData] : [];
+      }
+      post.imageData = post.images[0] || '';
+      if (!post.music || typeof post.music !== 'object') {
+        post.music = { title: '', artist: '', notes: '' };
+      }
+      return post;
+    }
+
+    // ---------------------------------------------------------------------------
+    // 4. APPLICATION STATE & CORE LOGIC
+    // ---------------------------------------------------------------------------
+    const AppState = {
+      profiles: [],
+      activeProfileId: null,
+      posts: [],
+      aspectRatio: '3:4', // '3:4' or '1:1'
+      filter: 'all',      // 'all' or 'draft'
+      instantDragMode: false, // false = hold to drag (scroll safe), true = instant touch drag
+      editingProfileId: null,
+      editingProfileAvatar: '',
+      editingPostId: null,
+      editingPostStatus: 'draft',
+      editingSlides: [],
+      activeSlideIndex: 0,
+      uploadAsCarousel: false,
+      draggedPostId: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const toast = $('ios-toast');
+      $('toast-message').textContent = msg;
+      toast.classList.remove('opacity-0', '-translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    function showConfirm(title, desc, okLabel = 'Delete') {
+      return new Promise((resolve) => {
+        const modal = $('confirm-modal');
+        $('confirm-title').textContent = title;
+        $('confirm-desc').textContent = desc;
+        $('confirm-ok').textContent = okLabel;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        const cleanup = (result) => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          $('confirm-cancel').onclick = null;
+          $('confirm-ok').onclick = null;
+          resolve(result);
+        };
+
+        $('confirm-cancel').onclick = () => cleanup(false);
+        $('confirm-ok').onclick = () => cleanup(true);
+      });
+    }
+
+    // Bottom Sheet Helpers
+    function openSheet(sheetId) {
+      const sheet = $(sheetId);
+      if (!sheet) return;
+      sheet.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        sheet.querySelector('.sheet-backdrop').classList.remove('opacity-0');
+        sheet.querySelector('.sheet-panel').classList.remove('translate-y-full');
+      });
+    }
+
+    function closeSheet(sheetId) {
+      const sheet = $(sheetId);
+      if (!sheet) return;
+      sheet.querySelector('.sheet-backdrop').classList.add('opacity-0');
+      sheet.querySelector('.sheet-panel').classList.add('translate-y-full');
+      setTimeout(() => {
+        sheet.classList.add('hidden');
+      }, 280);
+    }
+
+    // Sort helper: Planned ('draft') posts always sit at the top (index 0..N-1),
+    // while already-published ('published') posts stay pinned below them in their order.
+    function getOrderedPosts(postsList) {
+      const drafts = postsList
+        .filter((p) => p.status !== 'published')
+        .sort((a, b) => a.order - b.order);
+      const published = postsList
+        .filter((p) => p.status === 'published')
+        .sort((a, b) => a.order - b.order);
+      return [...drafts, ...published];
+    }
+
+    async function persistPostOrder(orderedPosts) {
+      orderedPosts.forEach((p, idx) => {
+        p.order = idx;
+      });
+      AppState.posts = orderedPosts;
+      await Storage.savePostsBulk(orderedPosts);
+    }
+
+    // ---------------------------------------------------------------------------
+    // 5. RENDERING UI (PROFILE HEADER, HIGHLIGHTS, 3-COLUMN FEED GRID)
+    // ---------------------------------------------------------------------------
+    function getActiveProfile() {
+      return AppState.profiles.find((p) => p.id === AppState.activeProfileId) || AppState.profiles[0];
+    }
+
+    function renderProfileHeader() {
+      const profile = getActiveProfile();
+      if (!profile) return;
+
+      $('header-handle').textContent = profile.handle;
+      $('profile-avatar-img').src = profile.avatar;
+      $('nav-profile-thumb').src = profile.avatar;
+      $('profile-name').textContent = profile.name;
+      $('profile-bio').textContent = profile.bio;
+      $('stat-followers').textContent = profile.followers || '1.2K';
+
+      const ordered = getOrderedPosts(AppState.posts);
+      const draftCount = ordered.filter((p) => p.status !== 'published').length;
+      $('stat-posts').textContent = ordered.length;
+      $('stat-drafts').textContent = draftCount;
+
+      // Render Story Highlights Mockup
+      const strip = $('highlights-strip');
+      strip.innerHTML = '';
+      const highlights = (profile.highlights || ['Mood', 'Studio', 'Archive', 'Inspo'])
+        .map((h) => h.trim())
+        .filter(Boolean);
+
+      highlights.forEach((title, idx) => {
+        const colors = ['#E5E5EA', '#D8C3A5', '#A3B18A', '#8E9AAF', '#CB997E'];
+        const bg = colors[idx % colors.length];
+        const el = document.createElement('div');
+        el.className = 'flex flex-col items-center gap-1 shrink-0';
+        el.innerHTML = `
+          <div class="w-14 h-14 rounded-full p-[2px] border border-zinc-300 dark:border-zinc-700">
+            <div class="w-full h-full rounded-full flex items-center justify-center text-xs font-bold text-zinc-700 dark:text-zinc-900" style="background:${bg}">
+              ${title.slice(0, 2).toUpperCase()}
+            </div>
+          </div>
+          <span class="text-[11px] text-zinc-600 dark:text-zinc-400 max-w-[60px] truncate">${escapeHTML(title)}</span>
+        `;
+        strip.appendChild(el);
+      });
+    }
+
+    function renderGrid() {
+      const grid = $('feed-grid');
+      const emptyState = $('empty-feed-state');
+      visiblePosts.forEach((rawPost) => {
+        const post = normalizePost(rawPost);
+        const isPublished = post.status === 'published';
+        const isCarousel = post.images.length > 1;
+        const hasMusic = post.music && (post.music.title || post.music.artist);
+        const tile = document.createElement('div');
+        tile.className = `grid-tile relative ${aspectClass} bg-zinc-100 dark:bg-zinc-900 overflow-hidden cursor-pointer select-none group`;
+        tile.dataset.postId = post.id;
+        tile.dataset.status = post.status;
+        tile.draggable = !isPublished;
+
+        // Top-right badge: Carousel stacked-squares icon + Status badge
+        const carouselIcon = isCarousel
+          ? `<span title="Carousel (${post.images.length} slides)" class="w-5 h-5 rounded bg-black/55 text-white flex items-center justify-center backdrop-blur-sm shadow-sm">
+              <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M4 6h12a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2zm16-4H8v2h12v12h2V4a2 2 0 00-2-2z"/>
+              </svg>
+            </span>`
+          : '';
+
+        const statusBadge = isPublished
+          ? `<span title="Published (Pinned)" class="px-1.5 py-0.5 rounded bg-black/60 text-white text-[9px] font-semibold tracking-wide backdrop-blur-sm flex items-center gap-0.5">
+              <svg class="w-2.5 h-2.5 text-emerald-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+              LIVE
+            </span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-ios-blue/90 text-white text-[9px] font-semibold tracking-wide shadow-sm">
+              PLAN
+            </span>`;
+
+        const topRightBadge = `<div class="flex items-center gap-1">${carouselIcon}${statusBadge}</div>`;
+
+        // Bottom-left indicators: Date, Music note icon, and Caption icon
+        const hasCaption = (post.caption && post.caption.trim().length > 0) || (post.hashtags && post.hashtags.trim().length > 0);
+        const hasDate = post.scheduledDate && post.scheduledDate.length > 0;
+        const bottomBadges = [];
+
+        if (hasDate) {
+          const d = new Date(post.scheduledDate);
+          const label = !isNaN(d) ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+          if (label) {
+            bottomBadges.push(`<span class="px-1.5 py-0.5 rounded bg-black/65 text-white text-[9px] font-medium backdrop-blur-sm">${label}</span>`);
+          }
+        }
+        if (hasMusic) {
+          bottomBadges.push(`<span title="Music planned" class="w-4 h-4 rounded bg-black/60 text-white flex items-center justify-center backdrop-blur-sm">
+            <svg class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+          </span>`);
+        }
+        if (hasCaption) {
+          bottomBadges.push(`<span title="Caption planned" class="w-4 h-4 rounded bg-black/60 text-white flex items-center justify-center backdrop-blur-sm">
+            <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h12M4 18h8"/></svg>
+          </span>`);
+        }
+
+        const bottomLeftBadge = bottomBadges.length
+          ? `<div class="flex items-center gap-1">${bottomBadges.join('')}</div>`
+          : '';
+
+        tile.innerHTML = `
+          <img src="${post.images[0]}" alt="Feed post" class="w-full h-full object-cover pointer-events-none" loading="lazy" />
+          <div class="absolute top-1.5 right-1.5 pointer-events-none">${topRightBadge}</div>
+          ${bottomLeftBadge ? `<div class="absolute bottom-1.5 left-1.5 pointer-events-none">${bottomLeftBadge}</div>` : ''}
+        `;
+
+        // Attach Desktop & Mobile Touch Drag-and-Drop + Tap Handlers
+        attachTileInteractions(tile, post);
+        grid.appendChild(tile);
+      });
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ---------------------------------------------------------------------------
+    // 8. POST EDITOR, CAROUSEL MANAGER, MUSIC PLANNER & BATCH UPLOAD
+    // ---------------------------------------------------------------------------
+    function updatePostStatusButtons(status) {
+      AppState.editingPostStatus = status;
+      const draftBtn = $('status-btn-draft');
+      const pubBtn = $('status-btn-published');
+      if (status === 'draft') {
+        draftBtn.className = 'py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-zinc-700 text-ios-blue shadow-sm transition';
+        pubBtn.className = 'py-1.5 text-xs font-semibold rounded-lg text-zinc-500 dark:text-zinc-400 transition';
+      } else {
+        pubBtn.className = 'py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-zinc-700 text-emerald-500 shadow-sm transition';
+        draftBtn.className = 'py-1.5 text-xs font-semibold rounded-lg text-zinc-500 dark:text-zinc-400 transition';
+      }
+    }
+
+    function updateCaptionCounters() {
+      const cap = $('input-post-caption').value || '';
+      const tags = $('input-post-hashtags').value || '';
+      const combined = `${cap} ${tags}`;
+      const tagMatches = combined.match(/#[a-zA-Z0-9_]+/g) || [];
+      $('caption-counters').textContent = `${cap.length.toLocaleString()} / 2,200 • ${tagMatches.length} ${tagMatches.length === 1 ? 'tag' : 'tags'}`;
+    }
+
+    function switchEditorTab(tabName) {
+      const editPane = $('post-editor-edit-pane');
+      const previewPane = $('post-editor-preview-pane');
+      const editTab = $('tab-post-edit');
+      const previewTab = $('tab-post-preview');
+
+      if (tabName === 'preview') {
+        editPane.classList.add('hidden');
+        previewPane.classList.remove('hidden');
+        previewTab.className = 'px-3 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-zinc-700 shadow-sm transition';
+        editTab.className = 'px-3 py-1 rounded-lg text-xs font-semibold text-zinc-500 dark:text-zinc-400 transition';
+        renderPostIGPreview();
+      } else {
+        previewPane.classList.add('hidden');
+        editPane.classList.remove('hidden');
+        editTab.className = 'px-3 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-zinc-700 shadow-sm transition';
+        previewTab.className = 'px-3 py-1 rounded-lg text-xs font-semibold text-zinc-500 dark:text-zinc-400 transition';
+        renderCarouselEditorUI();
+      }
+    }
+
+    function renderCarouselEditorUI() {
+      const slides = AppState.editingSlides;
+      if (!slides.length) return;
+      if (AppState.activeSlideIndex >= slides.length) {
+        AppState.activeSlideIndex = slides.length - 1;
+      }
+      if (AppState.activeSlideIndex < 0) {
+        AppState.activeSlideIndex = 0;
+      }
+
+      const idx = AppState.activeSlideIndex;
+      const total = slides.length;
+      $('editor-post-img').src = slides[idx];
+      $('carousel-count-label').textContent = total;
+
+      // Counter & arrows
+      const counterEl = $('editor-slide-counter');
+      const prevBtn = $('btn-editor-prev-slide');
+      const nextBtn = $('btn-editor-next-slide');
+      const dotsEl = $('editor-slide-dots');
+
+      if (total > 1) {
+        counterEl.classList.remove('hidden');
+        counterEl.textContent = `${idx + 1}/${total}`;
+        prevBtn.classList.remove('hidden');
+        nextBtn.classList.remove('hidden');
+        dotsEl.classList.remove('hidden');
+        dotsEl.innerHTML = slides
+          .map((_, i) => `<span class="w-1.5 h-1.5 rounded-full transition-all ${i === idx ? 'bg-white scale-125' : 'bg-white/45'}"></span>`)
+          .join('');
+      } else {
+        counterEl.classList.add('hidden');
+        prevBtn.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+        dotsEl.classList.add('hidden');
+      }
+
+      // Slide reorder / remove button states
+      $('btn-slide-left').disabled = idx === 0;
+      $('btn-slide-right').disabled = idx === total - 1;
+      $('btn-slide-remove').disabled = total <= 1;
+
+      // Filmstrip thumbnails
+      const strip = $('carousel-filmstrip');
+      strip.innerHTML = '';
+      slides.forEach((src, i) => {
+        const thumb = document.createElement('button');
+        thumb.type = 'button';
+        thumb.className = `relative w-12 h-16 rounded-lg overflow-hidden shrink-0 border-2 transition ${
+          i === idx ? 'border-ios-blue scale-105 shadow-sm' : 'border-transparent opacity-75 hover:opacity-100'
+        }`;
+        thumb.innerHTML = `
+          <img src="${src}" class="w-full h-full object-cover" />
+          <span class="absolute bottom-0.5 right-0.5 px-1 rounded bg-black/70 text-white text-[9px] font-bold">${i + 1}</span>
+        `;
+        thumb.addEventListener('click', () => {
+          AppState.activeSlideIndex = i;
+          renderCarouselEditorUI();
+        });
+        strip.appendChild(thumb);
+      });
+
+      // "+ Add Slide" button at end of filmstrip (up to 10 slides)
+      if (total < 10) {
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.title = 'Add slides to carousel';
+        addBtn.className = 'w-12 h-16 rounded-lg border-2 border-dashed border-zinc-300 dark:border-zinc-600 flex flex-col items-center justify-center text-zinc-500 dark:text-zinc-400 shrink-0 active:scale-95 transition';
+        addBtn.innerHTML = `
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14m-7-7h14"/></svg>
+          <span class="text-[9px] font-semibold mt-0.5">Slide</span>
+        `;
+        addBtn.addEventListener('click', () => $('carousel-add-input').click());
+        strip.appendChild(addBtn);
+      }
+    }
+
+    function renderPostIGPreview() {
+      const profile = getActiveProfile();
+      const slides = AppState.editingSlides;
+      const idx = AppState.activeSlideIndex;
+      const total = slides.length;
+
+      $('preview-avatar').src = profile.avatar;
+      $('preview-handle').textContent = profile.handle;
+      $('preview-caption-handle').textContent = profile.handle;
+
+      // Music pill & notes
+      const mTitle = $('input-music-title').value.trim();
+      const mArtist = $('input-music-artist').value.trim();
+      const mNotes = $('input-music-notes').value.trim();
+      const musicPill = $('preview-music-pill');
+      const musicNoteBox = $('preview-music-note-box');
+
+      if (mTitle || mArtist) {
+        musicPill.classList.remove('hidden');
+        $('preview-music-text').textContent = [mTitle, mArtist].filter(Boolean).join(' • ');
+      } else {
+        musicPill.classList.add('hidden');
+      }
+
+      if (mNotes) {
+        musicNoteBox.classList.remove('hidden');
+        $('preview-music-note-detail').textContent = mNotes;
+      } else {
+        musicNoteBox.classList.add('hidden');
+      }
+
+      // Date / Status badge
+      const dateVal = $('input-post-date').value;
+      if (dateVal) {
+        const d = new Date(dateVal);
+        $('preview-date-badge').textContent = !isNaN(d)
+          ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+          : 'Scheduled';
+      } else {
+        $('preview-date-badge').textContent = AppState.editingPostStatus === 'published' ? 'Published' : 'Planned';
+      }
+
+      // Slide Image & Carousel Dots
+      $('preview-post-img').src = slides[idx] || '';
+      const counter = $('preview-slide-counter');
+      const prevBtn = $('btn-preview-prev-slide');
+      const nextBtn = $('btn-preview-next-slide');
+      const dotsEl = $('preview-slide-dots');
+
+      if (total > 1) {
+        counter.classList.remove('hidden');
+        counter.textContent = `${idx + 1}/${total}`;
+        prevBtn.classList.remove('hidden');
+        nextBtn.classList.remove('hidden');
+        dotsEl.innerHTML = slides
+          .map((_, i) => `<span class="w-1.5 h-1.5 rounded-full transition-all ${i === idx ? 'bg-ios-blue scale-125' : 'bg-zinc-300 dark:bg-zinc-600'}"></span>`)
+          .join('');
+      } else {
+        counter.classList.add('hidden');
+        prevBtn.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+        dotsEl.innerHTML = '';
+      }
+
+      // Caption & Hashtags
+      const cap = $('input-post-caption').value.trim();
+      const tags = $('input-post-hashtags').value.trim();
+      $('preview-caption-body').textContent = cap || 'No caption written yet...';
+      $('preview-hashtags-body').textContent = tags;
+    }
+
+    function openPostEditor(postId) {
+      const rawPost = AppState.posts.find((p) => p.id === postId);
+      if (!rawPost) return;
+      const post = normalizePost(rawPost);
+
+      AppState.editingPostId = post.id;
+      AppState.editingSlides = [...post.images];
+      AppState.activeSlideIndex = 0;
+
+      $('input-post-caption').value = post.caption || '';
+      $('input-post-hashtags').value = post.hashtags || '';
+      $('input-post-date').value = post.scheduledDate || '';
+      $('input-music-title').value = (post.music && post.music.title) || '';
+      $('input-music-artist').value = (post.music && post.music.artist) || '';
+      $('input-music-notes').value = (post.music && post.music.notes) || '';
+
+      updatePostStatusButtons(post.status || 'draft');
+      updateCaptionCounters();
+      switchEditorTab('edit');
+
+      openSheet('sheet-post-editor');
+    }
+
+    async function savePostEditor() {
+      const post = AppState.posts.find((p) => p.id === AppState.editingPostId);
+      if (!post) return;
+
+      post.images = [...AppState.editingSlides];
+      post.imageData = post.images[0] || '';
+      post.caption = $('input-post-caption').value;
+      post.hashtags = $('input-post-hashtags').value;
+      post.scheduledDate = $('input-post-date').value;
+      post.status = AppState.editingPostStatus;
+      post.music = {
+        title: $('input-music-title').value.trim(),
+        artist: $('input-music-artist').value.trim(),
+        notes: $('input-music-notes').value.trim()
+      };
+
+      const ordered = getOrderedPosts(AppState.posts);
+      await persistPostOrder(ordered);
+
+      closeSheet('sheet-post-editor');
+      renderProfileHeader();
+      renderGrid();
+      showToast('Post plan saved');
+    }
+
+    async function handleBatchUpload(files, asCarousel = false) {
+      if (!files || !files.length) return;
+      showToast(`Importing ${files.length} ${files.length === 1 ? 'photo' : 'photos'}...`);
+
+      const currentOrdered = getOrderedPosts(AppState.posts);
+      const processedImages = [];
+
+      for (let i = 0; i < files.length; i++) {
+        try {
+          const dataUrl = await processImageFile(files[i], 1080, 0.85);
+          processedImages.push(dataUrl);
+        } catch (err) {
+          console.error('Image processing failed:', err);
+        }
+      }
+
+      if (!processedImages.length) return;
+
+      let newPosts = [];
+      if (asCarousel && processedImages.length > 1) {
+        const slides = processedImages.slice(0, 10);
+        newPosts.push({
+          id: 'post_' + Date.now() + '_car_' + Math.random().toString(36).slice(2, 6),
+          profileId: AppState.activeProfileId,
+          imageData: slides[0],
+          images: slides,
+          caption: '',
+          hashtags: '',
+          music: { title: '', artist: '', notes: '' },
+          scheduledDate: '',
+          status: 'draft',
+          order: 0
+        });
+      } else {
+        newPosts = processedImages.map((dataUrl, i) => ({
+          id: 'post_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 6),
+          profileId: AppState.activeProfileId,
+          imageData: dataUrl,
+          images: [dataUrl],
+          caption: '',
+          hashtags: '',
+          music: { title: '', artist: '', notes: '' },
+          scheduledDate: '',
+          status: 'draft',
+          order: i
+        }));
+      }
+
+      // Place newly uploaded planned posts right at the top of the grid
+      const combined = [...newPosts, ...currentOrdered];
+      await persistPostOrder(combined);
+      renderProfileHeader();
+      renderGrid();
+      showToast(
+        asCarousel && processedImages.length > 1
+          ? `Created ${newPosts[0].images.length}-slide carousel`
+          : `Added ${newPosts.length} to top of grid`
+      );
+    }
+
+    async function handleAddSlidesToCurrentPost(files) {
+      if (!files || !files.length) return;
+      const remaining = 10 - AppState.editingSlides.length;
+      if (remaining <= 0) {
+        showToast('Maximum 10 carousel slides reached');
+        return;
+      }
+      const slice = Array.from(files).slice(0, remaining);
+      for (const file of slice) {
+        try {
+          const dataUrl = await processImageFile(file, 1080, 0.85);
+          AppState.editingSlides.push(dataUrl);
+        } catch (err) {
+          console.error('Slide processing failed:', err);
+        }
+      }
+      AppState.activeSlideIndex = AppState.editingSlides.length - 1;
+      renderCarouselEditorUI();
+      showToast(`Added ${slice.length} ${slice.length === 1 ? 'slide' : 'slides'}`);
+    }
+      // Batch Photo Upload triggers (Individual posts vs Multi-image Carousel post)
+      const triggerBatchPicker = (asCarousel = false) => {
+        AppState.uploadAsCarousel = asCarousel;
+        $('batch-file-input').click();
+      };
+      $('btn-header-add').addEventListener('click', () => triggerBatchPicker(false));
+      $('btn-quick-upload').addEventListener('click', () => triggerBatchPicker(false));
+      $('btn-empty-upload').addEventListener('click', () => triggerBatchPicker(false));
+      $('nav-add').addEventListener('click', () => triggerBatchPicker(false));
+      $('nav-add-carousel').addEventListener('click', () => triggerBatchPicker(true));
+
+      $('batch-file-input').addEventListener('change', async (e) => {
+        await handleBatchUpload(e.target.files, AppState.uploadAsCarousel);
+        e.target.value = '';
+      });
+
+      // Add slides to existing post carousel
+      $('carousel-add-input').addEventListener('change', async (e) => {
+        await handleAddSlidesToCurrentPost(e.target.files);
+        e.target.value = '';
+      });
+
+      // Post Editor Tabs (Edit Plan vs IG Preview)
+      $('tab-post-edit').addEventListener('click', () => switchEditorTab('edit'));
+      $('tab-post-preview').addEventListener('click', () => switchEditorTab('preview'));
+
+      // Carousel Slide Navigation & Reordering Controls
+      const stepSlide = (delta) => {
+        const total = AppState.editingSlides.length;
+        if (total <= 1) return;
+        AppState.activeSlideIndex = (AppState.activeSlideIndex + delta + total) % total;
+        renderCarouselEditorUI();
+        if (!$('post-editor-preview-pane').classList.contains('hidden')) {
+          renderPostIGPreview();
+        }
+      };
+
+      $('btn-editor-prev-slide').addEventListener('click', () => stepSlide(-1));
+      $('btn-editor-next-slide').addEventListener('click', () => stepSlide(1));
+      $('btn-preview-prev-slide').addEventListener('click', () => stepSlide(-1));
+      $('btn-preview-next-slide').addEventListener('click', () => stepSlide(1));
+
+      // Swipe gesture support on carousel stage (both Edit & Preview)
+      ['editor-carousel-stage', 'preview-carousel-stage'].forEach((stageId) => {
+        let swipeStartX = 0;
+        const el = $(stageId);
+        el.addEventListener('touchstart', (e) => {
+          swipeStartX = e.touches[0].clientX;
+        }, { passive: true });
+        el.addEventListener('touchend', (e) => {
+          const dx = e.changedTouches[0].clientX - swipeStartX;
+          if (Math.abs(dx) > 36) {
+            stepSlide(dx < 0 ? 1 : -1);
+          }
+        }, { passive: true });
+      });
+
+      $('btn-slide-left').addEventListener('click', () => {
+        const i = AppState.activeSlideIndex;
+        if (i <= 0) return;
+        const arr = AppState.editingSlides;
+        [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]];
+        AppState.activeSlideIndex = i - 1;
+        renderCarouselEditorUI();
+      });
+
+      $('btn-slide-right').addEventListener('click', () => {
+        const i = AppState.activeSlideIndex;
+        const arr = AppState.editingSlides;
+        if (i >= arr.length - 1) return;
+        [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]];
+        AppState.activeSlideIndex = i + 1;
+        renderCarouselEditorUI();
+      });
+
+      $('btn-slide-remove').addEventListener('click', () => {
+        const arr = AppState.editingSlides;
+        if (arr.length <= 1) return;
+        arr.splice(AppState.activeSlideIndex, 1);
+        if (AppState.activeSlideIndex >= arr.length) {
+          AppState.activeSlideIndex = arr.length - 1;
+        }
+        renderCarouselEditorUI();
+        showToast('Slide removed');
+      });
+
+      // Live Caption & Hashtag Counters + Music Clear
+      $('input-post-caption').addEventListener('input', updateCaptionCounters);
+      $('input-post-hashtags').addEventListener('input', updateCaptionCounters);
+      $('btn-clear-music').addEventListener('click', () => {
+        $('input-music-title').value = '';
+        $('input-music-artist').value = '';
+        $('input-music-notes').value = '';
+        showToast('Music cleared');
+      });
+      touchState.active = false;
+      touchState.sourceId = null;
+      touchState.targetId = null;
+    }
+
+    async function reorderPostsByIds(sourceId, targetId) {
+      if (!sourceId || !targetId || sourceId === targetId) return;
+      const ordered = getOrderedPosts(AppState.posts);
+      const srcIndex = ordered.findIndex((p) => p.id === sourceId);
+      const tgtIndex = ordered.findIndex((p) => p.id === targetId);
+      if (srcIndex === -1 || tgtIndex === -1) return;
+
+      // Prevent dropping a draft below published posts (keep published pinned at bottom)
+      const sourcePost = ordered[srcIndex];
+      const targetPost = ordered[tgtIndex];
+      if (sourcePost.status !== 'published' && targetPost.status === 'published') {
+        showToast('Published posts stay pinned at the bottom');
+        return;
+      }
+      if (sourcePost.status === 'published' && targetPost.status !== 'published') {
+        showToast('Unpin post to move it into planned grid');
+        return;
+      }
+
+      const [movedItem] = ordered.splice(srcIndex, 1);
+      ordered.splice(tgtIndex, 0, movedItem);
+      await persistPostOrder(ordered);
+      renderGrid();
+      if (navigator.vibrate) navigator.vibrate(12);
+    }
+
+    function attachTileInteractions(tile, post) {
+      // --- Desktop HTML5 Drag & Drop ---
+      tile.addEventListener('dragstart', (e) => {
+        if (post.status === 'published') {
+          e.preventDefault();
+          return;
+        }
+        AppState.draggedPostId = post.id;
+        tile.classList.add('dragging-source');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', post.id);
+      });
+
+      tile.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (AppState.draggedPostId && AppState.draggedPostId !== post.id) {
+          tile.classList.add('drag-over-target');
+        }
+      });
+
+      tile.addEventListener('dragleave', () => {
+        tile.classList.remove('drag-over-target');
+      });
+
+      tile.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        tile.classList.remove('drag-over-target');
+        const sourceId = AppState.draggedPostId;
+        AppState.draggedPostId = null;
+        await reorderPostsByIds(sourceId, post.id);
+      });
+
+      tile.addEventListener('dragend', () => {
+        AppState.draggedPostId = null;
+        document.querySelectorAll('.grid-tile').forEach((el) => {
+          el.classList.remove('dragging-source', 'drag-over-target');
+        });
+      });
+
+      // --- Mobile iOS Touch Drag & Tap ---
+      tile.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        touchState.startX = touch.clientX;
+        touchState.startY = touch.clientY;
+        touchState.moved = false;
+        touchState.sourceId = post.id;
+
+        if (post.status === 'published') return;
+
+        const beginDrag = () => {
+          touchState.active = true;
+          tile.classList.add('dragging-source');
+          if (navigator.vibrate) navigator.vibrate(18);
+
+          const rect = tile.getBoundingClientRect();
+          const ghost = document.createElement('div');
+          ghost.id = 'touch-drag-ghost';
+          ghost.style.width = rect.width + 'px';
+          ghost.style.height = rect.height + 'px';
+          ghost.style.left = touch.clientX + 'px';
+          ghost.style.top = touch.clientY + 'px';
+          ghost.innerHTML = `<img src="${post.imageData}" class="w-full h-full object-cover" />`;
+          document.body.appendChild(ghost);
+          touchState.ghostEl = ghost;
+        };
+
+        if (AppState.instantDragMode) {
+          beginDrag();
+        } else {
+          touchState.timer = setTimeout(beginDrag, 240);
+        }
+      }, { passive: true });
+
+      tile.addEventListener('touchmove', (e) => {
+        const touch = e.touches[0];
+        const dx = Math.abs(touch.clientX - touchState.startX);
+        const dy = Math.abs(touch.clientY - touchState.startY);
+
+        if (!touchState.active) {
+          if (dx > 10 || dy > 10) {
+            touchState.moved = true;
+            clearTimeout(touchState.timer);
+          }
+          return;
+        }
+
+        // Prevent page scroll while actively dragging a tile
+        e.preventDefault();
+
+        if (touchState.ghostEl) {
+          touchState.ghostEl.style.left = touch.clientX + 'px';
+          touchState.ghostEl.style.top = touch.clientY + 'px';
+        }
+
+        // Hit-test tile beneath finger
+        const elemBelow = document.elementFromPoint(touch.clientX, touch.clientY);
+        const targetTile = elemBelow ? elemBelow.closest('.grid-tile') : null;
+
+        document.querySelectorAll('.grid-tile').forEach((el) => el.classList.remove('drag-over-target'));
+        if (targetTile && targetTile.dataset.postId !== touchState.sourceId) {
+          targetTile.classList.add('drag-over-target');
+          touchState.targetId = targetTile.dataset.postId;
+        } else {
+          touchState.targetId = null;
+        }
+      }, { passive: false });
+
+      tile.addEventListener('touchend', async () => {
+        clearTimeout(touchState.timer);
+        if (touchState.active) {
+          const src = touchState.sourceId;
+          const tgt = touchState.targetId;
+          clearTouchDrag();
+          if (src && tgt) {
+            await reorderPostsByIds(src, tgt);
+          }
+        }
+      });
+
+      // Click / Tap opens Post Editor (only if not dragging)
+      tile.addEventListener('click', () => {
+        if (touchState.active) return;
+        openPostEditor(post.id);
+      });
+    }
+
+    // ---------------------------------------------------------------------------
+    // 7. MULTI-PROFILE MANAGER & EDITOR
+    // ---------------------------------------------------------------------------
+    async function switchProfile(profileId) {
+      AppState.activeProfileId = profileId;
+      await Storage.setMeta('activeProfileId', profileId);
+      AppState.posts = await Storage.getPostsByProfile(profileId);
+      renderProfileHeader();
+      renderGrid();
+    }
+
+    function renderProfilesSheet() {
+      const list = $('profiles-list');
+      list.innerHTML = '';
+
+      AppState.profiles.forEach((prof) => {
+        const isCurrent = prof.id === AppState.activeProfileId;
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between p-3 rounded-2xl border transition cursor-pointer ${
+          isCurrent
+            ? 'border-ios-blue bg-blue-50/50 dark:bg-blue-950/30'
+            : 'border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/60'
+        }`;
+
+        row.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            <img src="${prof.avatar}" alt="${escapeHTML(prof.handle)}" class="w-12 h-12 rounded-full object-cover shrink-0 bg-zinc-200 dark:bg-zinc-800" />
+            <div class="min-w-0">
+              <div class="font-bold text-sm truncate">@${escapeHTML(prof.handle)}</div>
+              <div class="text-xs text-zinc-500 dark:text-zinc-400 truncate">${escapeHTML(prof.name)}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" class="btn-edit-prof-row p-2 rounded-xl text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200" title="Edit Profile">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+              </svg>
+            </button>
+            ${
+              isCurrent
+                ? `<span class="w-6 h-6 rounded-full bg-ios-blue text-white flex items-center justify-center">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                   </span>`
+                : `<span class="w-6 h-6 rounded-full border-2 border-zinc-300 dark:border-zinc-700"></span>`
+            }
+          </div>
+        `;
+
+        row.addEventListener('click', async (e) => {
+          if (e.target.closest('.btn-edit-prof-row')) {
+            closeSheet('sheet-profiles');
+            openProfileEditor(prof.id);
+            return;
+          }
+          await switchProfile(prof.id);
+          closeSheet('sheet-profiles');
+          showToast(`Switched to @${prof.handle}`);
+        });
+
+        list.appendChild(row);
+      });
+    }
+
+    function openProfileEditor(profileId = null) {
+      AppState.editingProfileId = profileId;
+      const isNew = !profileId;
+      $('profile-modal-title').textContent = isNew ? 'Create New Feed' : 'Edit Profile';
+
+      if (isNew) {
+        const defaultAvatar = generateAvatarSVG('#FF758C', '#FF7EB3', 'IG');
+        AppState.editingProfileAvatar = defaultAvatar;
+        $('modal-avatar-preview').src = defaultAvatar;
+        $('input-profile-handle').value = '';
+        $('input-profile-name').value = '';
+        $('input-profile-followers').value = '1.5K';
+        $('input-profile-highlights').value = 'Style, Mood, Studio';
+        $('input-profile-bio').value = '';
+        $('delete-profile-zone').classList.add('hidden');
+      } else {
+        const prof = AppState.profiles.find((p) => p.id === profileId);
+        AppState.editingProfileAvatar = prof.avatar;
+        $('modal-avatar-preview').src = prof.avatar;
+        $('input-profile-handle').value = prof.handle;
+        $('input-profile-name').value = prof.name;
+        $('input-profile-followers').value = prof.followers || '1.5K';
+        $('input-profile-highlights').value = (prof.highlights || []).join(', ');
+        $('input-profile-bio').value = prof.bio || '';
+        if (AppState.profiles.length > 1) {
+          $('delete-profile-zone').classList.remove('hidden');
+        } else {
+          $('delete-profile-zone').classList.add('hidden');
+        }
+      }
+
+      openSheet('sheet-edit-profile');
+    }
+
+    async function saveProfileForm() {
+      const rawHandle = $('input-profile-handle').value.trim().replace(/^@+/, '') || 'new.aesthetic';
+      const name = $('input-profile-name').value.trim() || rawHandle;
+      const followers = $('input-profile-followers').value.trim() || '1.2K';
+      const highlights = $('input-profile-highlights').value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const bio = $('input-profile-bio').value.trim();
+
+      if (AppState.editingProfileId) {
+        const idx = AppState.profiles.findIndex((p) => p.id === AppState.editingProfileId);
+        if (idx !== -1) {
+          AppState.profiles[idx] = {
+            ...AppState.profiles[idx],
+            handle: rawHandle,
+            name,
+            followers,
+            highlights,
+            bio,
+            avatar: AppState.editingProfileAvatar
+          };
+          await Storage.saveProfile(AppState.profiles[idx]);
+        }
+        closeSheet('sheet-edit-profile');
+        renderProfileHeader();
+        showToast('Profile updated');
+      } else {
+        const newProf = {
+          id: 'prof_' + Date.now(),
+          handle: rawHandle,
+          name,
+          followers,
+          highlights: highlights.length ? highlights : ['Highlights', 'Inspo'],
+          bio: bio || 'Curating my visual grid ✨',
+          avatar: AppState.editingProfileAvatar
+        };
+        AppState.profiles.push(newProf);
+        await Storage.saveProfile(newProf);
+        closeSheet('sheet-edit-profile');
+        await switchProfile(newProf.id);
+        showToast(`Created @${newProf.handle}`);
+      }
+    }
+
+    async function deleteEditingProfile() {
+      if (AppState.profiles.length <= 1) {
+        showToast('You need at least one profile');
+        return;
+      }
+      const targetId = AppState.editingProfileId;
+      const prof = AppState.profiles.find((p) => p.id === targetId);
+      const confirmed = await showConfirm(
+        `Delete @${prof.handle}?`,
+        'All planned posts and photos in this feed will be permanently removed.'
+      );
+      if (!confirmed) return;
+
+      // Remove profile & its posts
+      const profPosts = await Storage.getPostsByProfile(targetId);
+      for (const p of profPosts) {
+        await Storage.deletePost(p.id);
+      }
+      await Storage.deleteProfile(targetId);
+      AppState.profiles = AppState.profiles.filter((p) => p.id !== targetId);
+
+      closeSheet('sheet-edit-profile');
+      await switchProfile(AppState.profiles[0].id);
+      showToast('Feed deleted');
+    }
+
+    // ---------------------------------------------------------------------------
+    // 8. POST EDITOR & BATCH UPLOAD
+    // ---------------------------------------------------------------------------
+    function updatePostStatusButtons(status) {
+      AppState.editingPostStatus = status;
+      const draftBtn = $('status-btn-draft');
+      const pubBtn = $('status-btn-published');
+      if (status === 'draft') {
+        draftBtn.className = 'py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-zinc-700 text-ios-blue shadow-sm transition';
+        pubBtn.className = 'py-1.5 text-xs font-semibold rounded-lg text-zinc-500 dark:text-zinc-400 transition';
+      } else {
+        pubBtn.className = 'py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-zinc-700 text-emerald-500 shadow-sm transition';
+        draftBtn.className = 'py-1.5 text-xs font-semibold rounded-lg text-zinc-500 dark:text-zinc-400 transition';
+      }
+    }
+
+    function openPostEditor(postId) {
+      const post = AppState.posts.find((p) => p.id === postId);
+      if (!post) return;
+
+      AppState.editingPostId = post.id;
+      $('editor-post-img').src = post.imageData;
+      $('input-post-caption').value = post.caption || '';
+      $('input-post-hashtags').value = post.hashtags || '';
+      $('input-post-date').value = post.scheduledDate || '';
+      updatePostStatusButtons(post.status || 'draft');
+
+      openSheet('sheet-post-editor');
+    }
+
+    async function savePostEditor() {
+      const post = AppState.posts.find((p) => p.id === AppState.editingPostId);
+      if (!post) return;
+
+      post.caption = $('input-post-caption').value;
+      post.hashtags = $('input-post-hashtags').value;
+      post.scheduledDate = $('input-post-date').value;
+      post.status = AppState.editingPostStatus;
+
+      const ordered = getOrderedPosts(AppState.posts);
+      await persistPostOrder(ordered);
+
+      closeSheet('sheet-post-editor');
+      renderProfileHeader();
+      renderGrid();
+      showToast('Post saved');
+    }
+
+    async function handleBatchUpload(files) {
+      if (!files || !files.length) return;
+      showToast(`Importing ${files.length} ${files.length === 1 ? 'photo' : 'photos'}...`);
+
+      const currentOrdered = getOrderedPosts(AppState.posts);
+      const newPosts = [];
+
+      for (let i = 0; i < files.length; i++) {
+        try {
+          const dataUrl = await processImageFile(files[i], 1080, 0.85);
+          newPosts.push({
+            id: 'post_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 6),
+            profileId: AppState.activeProfileId,
+            imageData: dataUrl,
+            caption: '',
+            hashtags: '',
+            scheduledDate: '',
+            status: 'draft',
+            order: i
+          });
+        } catch (err) {
+          console.error('Image processing failed:', err);
+        }
+      }
+
+      // Place newly uploaded planned posts right at the top of the grid
+      const combined = [...newPosts, ...currentOrdered];
+      await persistPostOrder(combined);
+      renderProfileHeader();
+      renderGrid();
+      showToast(`Added ${newPosts.length} to top of grid`);
+    }
+
+    // ---------------------------------------------------------------------------
+    // 9. THEME, BACKUP EXPORT/IMPORT & INITIALIZATION
+    // ---------------------------------------------------------------------------
+    async function applyTheme(isDark) {
+      const html = document.documentElement;
+      const metaTheme = $('theme-color-meta');
+      if (isDark) {
+        html.classList.add('dark');
+        metaTheme.setAttribute('content', '#000000');
+      } else {
+        html.classList.remove('dark');
+        metaTheme.setAttribute('content', '#ffffff');
+      }
+      await Storage.setMeta('darkMode', isDark);
+    }
+
+    async function exportJSONBackup() {
+      try {
+        const profiles = await Storage.getAllProfiles();
+        const posts = await Storage.getAllPosts();
+        const payload = {
+          app: 'GridPlanPWA',
+          exportedAt: new Date().toISOString(),
+          profiles,
+          posts
+        };
+        const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `gridplan-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Backup file downloaded');
+      } catch (e) {
+        showToast('Export failed');
+      }
+    }
+
+    async function importJSONBackup(file) {
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!Array.isArray(data.profiles) || !Array.isArray(data.posts)) {
+          throw new Error('Invalid backup format');
+        }
+        for (const prof of data.profiles) {
+          await Storage.saveProfile(prof);
+        }
+        await Storage.savePostsBulk(data.posts);
+
+        AppState.profiles = await Storage.getAllProfiles();
+        await switchProfile(AppState.profiles[0].id);
+        closeSheet('sheet-settings');
+        showToast('Backup restored successfully');
+      } catch (e) {
+        showToast('Could not read backup file');
+      }
+    }
+
+    function bindEvents() {
+      // Backdrop & Cancel buttons for all bottom sheets
+      document.querySelectorAll('[data-close]').forEach((el) => {
+        el.addEventListener('click', () => closeSheet(el.dataset.close));
+      });
+
+      // Profile Switcher triggers
+      $('btn-open-profiles').addEventListener('click', () => {
+        renderProfilesSheet();
+        openSheet('sheet-profiles');
+      });
+      $('nav-profiles').addEventListener('click', () => {
+        renderProfilesSheet();
+        openSheet('sheet-profiles');
+      });
+
+      // Create / Edit Profile triggers
+      $('btn-new-profile').addEventListener('click', () => {
+        closeSheet('sheet-profiles');
+        openProfileEditor(null);
+      });
+      $('btn-edit-profile').addEventListener('click', () => openProfileEditor(AppState.activeProfileId));
+      $('btn-edit-profile-avatar').addEventListener('click', () => openProfileEditor(AppState.activeProfileId));
+      $('btn-save-profile').addEventListener('click', saveProfileForm);
+      $('btn-delete-profile').addEventListener('click', deleteEditingProfile);
+
+      // Profile Avatar file picker
+      $('btn-change-modal-avatar').addEventListener('click', () => $('avatar-file-input').click());
+      $('avatar-file-input').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const resized = await processImageFile(file, 400, 0.85);
+        AppState.editingProfileAvatar = resized;
+        $('modal-avatar-preview').src = resized;
+        e.target.value = '';
+      });
+
+      // Batch Photo Upload triggers
+      const triggerBatchPicker = () => $('batch-file-input').click();
+      $('btn-header-add').addEventListener('click', triggerBatchPicker);
+      $('btn-quick-upload').addEventListener('click', triggerBatchPicker);
+      $('btn-empty-upload').addEventListener('click', triggerBatchPicker);
+      $('nav-add').addEventListener('click', triggerBatchPicker);
+
+      $('batch-file-input').addEventListener('change', async (e) => {
+        await handleBatchUpload(e.target.files);
+        e.target.value = '';
+      });
+
+      // Aspect Ratio Toggle (3:4 vs 1:1)
+      $('btn-toggle-ratio').addEventListener('click', async () => {
+        AppState.aspectRatio = AppState.aspectRatio === '3:4' ? '1:1' : '3:4';
+        $('btn-toggle-ratio').textContent = AppState.aspectRatio;
+        await Storage.setMeta('aspectRatio', AppState.aspectRatio);
+        renderGrid();
+        showToast(`Grid set to ${AppState.aspectRatio}`);
+      });
+
+      // Filter Tabs (Full Grid vs Planned Only)
+      document.querySelectorAll('.filter-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          AppState.filter = tab.dataset.filter;
+          document.querySelectorAll('.filter-tab').forEach((t) => {
+            const active = t.dataset.filter === AppState.filter;
+            t.classList.toggle('border-zinc-900', active);
+            t.classList.toggle('dark:border-white', active);
+            t.classList.toggle('text-zinc-900', active);
+            t.classList.toggle('dark:text-white', active);
+            t.classList.toggle('border-transparent', !active);
+            t.classList.toggle('text-zinc-400', !active);
+            t.classList.toggle('dark:text-zinc-500', !active);
+          });
+          renderGrid();
+        });
+      });
+
+      // Touch Drag Sensitivity Mode Toggle (Hold 240ms vs Instant Drag)
+      $('btn-toggle-reorder-mode').addEventListener('click', () => {
+        AppState.instantDragMode = !AppState.instantDragMode;
+        $('reorder-mode-label').textContent = AppState.instantDragMode ? 'Drag: Instant' : 'Drag: Hold';
+        $('btn-toggle-reorder-mode').classList.toggle('text-ios-blue', AppState.instantDragMode);
+        showToast(AppState.instantDragMode ? 'Instant touch drag enabled' : 'Press & hold to drag enabled');
+      });
+
+      // Post Editor Actions
+      $('status-btn-draft').addEventListener('click', () => updatePostStatusButtons('draft'));
+      $('status-btn-published').addEventListener('click', () => updatePostStatusButtons('published'));
+      $('btn-save-post').addEventListener('click', savePostEditor);
+
+      // Copy Caption + Hashtags (iFrame-safe fallback using execCommand)
+      $('btn-copy-caption').addEventListener('click', () => {
+        const cap = $('input-post-caption').value.trim();
+        const tags = $('input-post-hashtags').value.trim();
+        const fullText = [cap, tags].filter(Boolean).join('\n\n');
+        if (!fullText) {
+          showToast('Nothing to copy');
+          return;
+        }
+        const temp = document.createElement('textarea');
+        temp.value = fullText;
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        temp.remove();
+        showToast('Caption copied to clipboard');
+      });
+
+      // Move Post to Top
+      $('btn-post-top').addEventListener('click', async () => {
+        const ordered = getOrderedPosts(AppState.posts);
+        const idx = ordered.findIndex((p) => p.id === AppState.editingPostId);
+        if (idx > -1) {
+          const [post] = ordered.splice(idx, 1);
+          post.status = 'draft';
+          ordered.unshift(post);
+          await persistPostOrder(ordered);
+          closeSheet('sheet-post-editor');
+          renderProfileHeader();
+          renderGrid();
+          showToast('Moved to top of grid');
+        }
+      });
+
+      // Duplicate Post
+      $('btn-post-duplicate').addEventListener('click', async () => {
+        const orig = AppState.posts.find((p) => p.id === AppState.editingPostId);
+        if (!orig) return;
+        const slidesCopy = [...AppState.editingSlides];
+        const copy = {
+          ...orig,
+          id: 'post_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          imageData: slidesCopy[0] || orig.imageData,
+          images: slidesCopy,
+          music: { ...(orig.music || { title: '', artist: '', notes: '' }) },
+          status: 'draft'
+        };
+        const ordered = getOrderedPosts(AppState.posts);
+        ordered.unshift(copy);
+        await persistPostOrder(ordered);
+        closeSheet('sheet-post-editor');
+        renderProfileHeader();
+        renderGrid();
+        showToast('Post duplicated');
+      });
+
+      // Delete Post
+      $('btn-post-delete').addEventListener('click', async () => {
+        const id = AppState.editingPostId;
+        await Storage.deletePost(id);
+        AppState.posts = AppState.posts.filter((p) => p.id !== id);
+        await persistPostOrder(getOrderedPosts(AppState.posts));
+        closeSheet('sheet-post-editor');
+        renderProfileHeader();
+        renderGrid();
+        showToast('Post removed');
+      });
+
+      // Settings Sheet & Dark Mode
+      $('btn-open-settings').addEventListener('click', () => openSheet('sheet-settings'));
+      $('btn-toggle-dark').addEventListener('click', () => {
+        const isDark = !document.documentElement.classList.contains('dark');
+        applyTheme(isDark);
+      });
+
+      // Export & Import JSON Backup
+      $('btn-export-backup').addEventListener('click', exportJSONBackup);
+      $('btn-import-backup').addEventListener('click', () => $('backup-file-input').click());
+      $('backup-file-input').addEventListener('change', async (e) => {
+        await importJSONBackup(e.target.files[0]);
+        e.target.value = '';
+      });
+
+      // Add Sample Posts
+      $('btn-add-demo-posts').addEventListener('click', async () => {
+        const samples = createSamplePostsForProfile(AppState.activeProfileId);
+        const combined = [...samples, ...getOrderedPosts(AppState.posts)];
+        await persistPostOrder(combined);
+        closeSheet('sheet-settings');
+        renderProfileHeader();
+        renderGrid();
+        showToast('Sample posts added');
+      });
+
+      // Dismiss iOS Install Banner
+      $('btn-dismiss-banner').addEventListener('click', () => {
+        $('ios-install-banner').classList.add('hidden');
+        localStorage.setItem('gridplan_banner_dismissed', '1');
+      });
+
+      // Nav Grid scroll to top
+      $('nav-grid').addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+
+    // Boot Application
+    async function initApp() {
+      await Storage.init();
+
+      // Restore Theme & Aspect Ratio
+      const savedDark = await Storage.getMeta('darkMode', window.matchMedia('(prefers-color-scheme: dark)').matches);
+      await applyTheme(savedDark);
+
+      const savedRatio = await Storage.getMeta('aspectRatio', '3:4');
+      AppState.aspectRatio = savedRatio;
+      $('btn-toggle-ratio').textContent = savedRatio;
+
+      // Load or Seed Initial Multi-Profiles
+      let profiles = await Storage.getAllProfiles();
+      if (!profiles || profiles.length === 0) {
+        const p1 = {
+          id: 'prof_default_1',
+          handle: 'studio.lumiere',
+          name: 'Studio Lumière',
+          followers: '24.8K',
+          bio: 'Visual direction, spatial design & quiet objects.\nBarcelona / Paris',
+          highlights: ['Spaces', 'Objects', 'Light', 'Press'],
+          avatar: generateAvatarSVG('#D5C9B8', '#8E7F6B', 'SL')
+        };
+        const p2 = {
+          id: 'prof_default_2',
+          handle: 'film.by.leo',
+          name: 'Leo • 35mm Diary',
+          followers: '8,420',
+          bio: 'Analog photography & coastal travel notes.\nShot on Contax G2',
+          highlights: ['35mm', 'Japan', 'Coast', 'Portraits'],
+          avatar: generateAvatarSVG('#5C677D', '#2C3539', 'FL')
+        };
+        await Storage.saveProfile(p1);
+        await Storage.saveProfile(p2);
+
+        const initialPosts = createSamplePostsForProfile(p1.id);
+        await Storage.savePostsBulk(initialPosts);
+        profiles = [p1, p2];
+      }
+
+      AppState.profiles = profiles;
+      const savedActiveId = await Storage.getMeta('activeProfileId', profiles[0].id);
+      const validId = profiles.some((p) => p.id === savedActiveId) ? savedActiveId : profiles[0].id;
+
+      bindEvents();
+      await switchProfile(validId);
+
+      // Show iOS Add-to-Home-Screen tip if running in regular browser tab
+      const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+      if (!isStandalone && !localStorage.getItem('gridplan_banner_dismissed')) {
+        $('ios-install-banner').classList.remove('hidden');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
