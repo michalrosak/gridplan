@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0f1115" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="GridPlan v2.0" />
-  <title>GridPlan v2.0 — Instagram Feed & Carousel Planner</title>
+  <meta name="apple-mobile-web-app-title" content="GridPlan v2.1" />
+  <title>GridPlan v2.1 — Instagram Feed & Carousel Planner</title>
   <style>
     :root {
       --bg: #0f1115;
@@ -27,7 +27,7 @@
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
-    body {
+    html, body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
@@ -35,6 +35,8 @@
       min-height: 100dvh;
       display: flex;
       justify-content: center;
+      text-size-adjust: 100%;
+      -webkit-text-size-adjust: 100%;
     }
 
     .app {
@@ -336,6 +338,21 @@
       cursor: pointer;
     }
 
+    .publish-big-btn {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      padding: 13px 22px;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+      flex: 1;
+      min-height: 48px;
+      box-shadow: 0 6px 18px rgba(225, 48, 108, 0.32);
+    }
+
     .primary-btn.sm {
       padding: 6px 12px;
       font-size: 12px;
@@ -474,14 +491,14 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 9px 11px;
-      font-size: 14px;
+      font-size: 16px;
       font-family: inherit;
     }
 
     textarea { min-height: 96px; resize: vertical; }
     textarea.post-notes { min-height: 110px; }
 
-    /* Pools (Hashtags & Collabs) */
+    /* Pools (Hashtags, Collabs & Caption Ideas) */
     .pool-box {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -495,6 +512,7 @@
     .pool-add-row {
       display: flex;
       gap: 6px;
+      align-items: stretch;
     }
 
     .pool-chips {
@@ -516,20 +534,37 @@
       background: none;
       border: none;
       color: #ff9ec2;
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 600;
-      padding: 5px 8px 5px 10px;
+      padding: 6px 9px 6px 11px;
       cursor: pointer;
+      touch-action: manipulation;
     }
 
     .collab-insert-btn {
       background: none;
       border: none;
       color: #93c5fd;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 9px 6px 11px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .idea-chip-btn {
+      background: none;
+      border: none;
+      color: #fde68a;
       font-size: 12px;
       font-weight: 600;
-      padding: 5px 8px 5px 10px;
+      padding: 6px 9px 6px 11px;
       cursor: pointer;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      touch-action: manipulation;
     }
 
     .tag-remove-btn {
@@ -537,9 +572,10 @@
       border: none;
       border-left: 1px solid var(--border);
       color: var(--muted);
-      font-size: 11px;
-      padding: 5px 7px;
+      font-size: 12px;
+      padding: 6px 8px;
       cursor: pointer;
+      touch-action: manipulation;
     }
 
     .filmstrip {
@@ -551,7 +587,7 @@
 
     .slide-card {
       position: relative;
-      width: 112px;
+      width: 126px;
       flex-shrink: 0;
       border-radius: 12px;
       overflow: hidden;
@@ -562,28 +598,32 @@
     }
 
     .slide-card.selected { border-color: var(--accent); }
-    .slide-card img { width: 100%; height: 118px; object-fit: cover; display: block; }
+    .slide-card img { width: 100%; height: 122px; object-fit: cover; display: block; }
 
     .slide-controls {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 4px;
-      padding: 5px;
-      background: rgba(15, 17, 21, 0.94);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px;
+      background: rgba(15, 17, 21, 0.96);
       border-top: 1px solid var(--border);
     }
 
-    .slide-controls.has-delete {
-      grid-template-columns: repeat(4, 1fr);
+    .slide-move-group {
+      display: flex;
+      gap: 4px;
+      flex: 1;
     }
 
-    .slide-controls button {
+    .slide-controls button.slide-move-btn {
       background: var(--surface-2);
       border: 1px solid var(--border);
       color: #fff;
       border-radius: 8px;
       cursor: pointer;
-      min-height: 34px;
+      min-height: 36px;
+      flex: 1;
       font-size: 16px;
       font-weight: 700;
       line-height: 1;
@@ -595,17 +635,20 @@
 
     .slide-controls button.slide-del-btn {
       background: rgba(239, 68, 68, 0.24);
-      border-color: rgba(239, 68, 68, 0.55);
+      border: 1px solid rgba(239, 68, 68, 0.55);
       color: #fecaca;
-    }
-
-    .slide-idx-pill {
+      border-radius: 8px;
+      cursor: pointer;
+      min-height: 36px;
+      width: 34px;
+      flex-shrink: 0;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--muted);
+      padding: 0;
     }
 
     .ig-preview {
@@ -708,7 +751,7 @@
           <span id="topHandle">@my_feed</span>
           <span>▾</span>
         </button>
-        <span class="version-pill">v2.0</span>
+        <span class="version-pill">v2.1</span>
       </div>
       <div class="top-actions">
         <button class="chip-btn" id="ratioToggleBtn" type="button">3:4</button>
@@ -730,7 +773,7 @@
 
     <div class="toolbar">
       <span id="gridSummary">0 posts shown</span>
-      <select id="statusFilter" style="width:auto;padding:4px 8px;font-size:12px;">
+      <select id="statusFilter" style="width:auto;padding:4px 8px;font-size:13px;">
         <option value="all">All posts</option>
         <option value="draft">Drafts</option>
         <option value="ready">Scheduled / Ready</option>
@@ -774,7 +817,7 @@
   <div class="modal-backdrop" id="postModal">
     <div class="modal">
       <div class="modal-head">
-        <span id="postModalTitle">Edit Post</span>
+        <span id="postModalTitle">Edit Post (v2.1)</span>
         <button class="icon-btn" id="closePostModal" type="button">✕</button>
       </div>
       <div class="modal-body">
@@ -802,10 +845,29 @@
           </div>
 
           <div class="field-group">
+            <label class="field-label" for="captionIdeaSelect">Saved Caption Ideas</label>
+            <select id="captionIdeaSelect">
+              <option value="">Choose a saved caption idea...</option>
+            </select>
+          </div>
+
+          <div class="field-group">
             <label class="field-label" for="postCaption">
               Caption &amp; Hashtags (<span id="captionCount">0</span>/2200 &bull; <span id="hashtagCount">0</span> tags)
             </label>
             <textarea id="postCaption" maxlength="2200" placeholder="Write your caption and #hashtags..."></textarea>
+          </div>
+
+          <div class="pool-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:12px;font-weight:700;">Caption Ideas Pool</span>
+              <span style="font-size:11px;color:var(--muted);" id="ideaPoolCountLabel">0 ideas</span>
+            </div>
+            <div class="pool-add-row">
+              <input type="text" id="poolIdeaInput" placeholder="Save a caption idea for dropdown..." />
+              <button class="secondary-btn" id="addPoolIdeaBtn" type="button">Save Idea</button>
+            </div>
+            <div class="pool-chips" id="captionIdeaChips"></div>
           </div>
 
           <div class="pool-box">
@@ -841,9 +903,9 @@
             <div class="pool-chips" id="collabPoolChips"></div>
           </div>
 
-          <div class="row-actions">
-            <button class="secondary-btn" id="copyCaptionBtn" type="button">Copy Caption</button>
-            <button class="primary-btn" id="publishPostBtn" type="button">Publish</button>
+          <div class="row-actions" style="gap:10px;">
+            <button class="secondary-btn" id="copyCaptionBtn" type="button" style="padding:12px 14px;">Copy Caption</button>
+            <button class="publish-big-btn" id="publishPostBtn" type="button">Publish</button>
           </div>
 
           <div class="field-group">
@@ -873,7 +935,7 @@
   <div class="modal-backdrop" id="profilesModal">
     <div class="modal">
       <div class="modal-head">
-        <span>Feeds &amp; Backup (v2.0)</span>
+        <span>Feeds &amp; Backup (v2.1)</span>
         <button class="icon-btn" id="closeProfilesModal" type="button">✕</button>
       </div>
       <div class="modal-body">
@@ -916,7 +978,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const APP_VERSION = 'v2.0';
+    const APP_VERSION = 'v2.1';
     const DB_NAME = 'GridPlanDB_v1';
     const STORE_STATE = 'state';
     const STORE_IMAGES = 'images';
@@ -937,6 +999,7 @@
           avatarId: null,
           hashtagPool: ['#feedgoals', '#visualstory', '#carousel'],
           collabPool: [],
+          captionIdeas: [],
           posts: []
         }
       ]
@@ -1000,6 +1063,7 @@
       const p = appState.profiles.find(pr => pr.id === appState.activeProfileId) || appState.profiles[0];
       if (!Array.isArray(p.hashtagPool)) p.hashtagPool = [];
       if (!Array.isArray(p.collabPool)) p.collabPool = [];
+      if (!Array.isArray(p.captionIdeas)) p.captionIdeas = [];
       return p;
     }
 
@@ -1378,6 +1442,51 @@
       return cleaned ? '@' + cleaned : '';
     }
 
+    function renderCaptionIdeasUI() {
+      const p = getActiveProfile();
+      const ideas = p.captionIdeas || [];
+      const selectEl = document.getElementById('captionIdeaSelect');
+      const chipsEl = document.getElementById('captionIdeaChips');
+      document.getElementById('ideaPoolCountLabel').textContent = `${ideas.length} ${ideas.length === 1 ? 'idea' : 'ideas'}`;
+
+      selectEl.innerHTML = `<option value="">Choose a saved caption idea...</option>` +
+        ideas.map((idea, i) => `<option value="${i}">${escapeHtml(idea.length > 64 ? idea.slice(0, 64) + '…' : idea)}</option>`).join('');
+
+      if (!ideas.length) {
+        chipsEl.innerHTML = `<span style="font-size:11px;color:var(--muted);">No saved caption ideas yet.</span>`;
+        return;
+      }
+
+      chipsEl.innerHTML = ideas.map((idea, idx) => `
+        <span class="tag-chip-wrap">
+          <button type="button" class="idea-chip-btn" onclick="applyCaptionIdea(${idx})" title="${escapeHtml(idea)}">${escapeHtml(idea)}</button>
+          <button type="button" class="tag-remove-btn" aria-label="Remove caption idea" onclick="removeCaptionIdea(${idx})">✕</button>
+        </span>
+      `).join('');
+    }
+
+    window.applyCaptionIdea = (idx) => {
+      const p = getActiveProfile();
+      const idea = p.captionIdeas?.[idx];
+      if (!idea) return;
+      const ta = document.getElementById('postCaption');
+      if (!ta.value.trim()) {
+        ta.value = idea;
+      } else {
+        const needsSpace = !/\s$/.test(ta.value);
+        ta.value = `${ta.value}${needsSpace ? ' ' : ''}${idea}`;
+      }
+      updateCaptionCounters();
+      showToast('Inserted caption idea');
+    };
+
+    window.removeCaptionIdea = async (idx) => {
+      const p = getActiveProfile();
+      p.captionIdeas.splice(idx, 1);
+      await saveState();
+      renderCaptionIdeasUI();
+    };
+
     function renderHashtagPool() {
       const p = getActiveProfile();
       const pool = p.hashtagPool || [];
@@ -1422,18 +1531,9 @@
       if (!tag) return;
 
       const ta = document.getElementById('postCaption');
-      const start = ta.selectionStart ?? ta.value.length;
-      const end = ta.selectionEnd ?? ta.value.length;
-      const before = ta.value.slice(0, start);
-      const after = ta.value.slice(end);
-      const needsLeadingSpace = before.length > 0 && !/\s$/.test(before);
-      const needsTrailingSpace = after.length > 0 && !/^\s/.test(after);
-      const insertion = `${needsLeadingSpace ? ' ' : ''}${tag}${needsTrailingSpace ? ' ' : ''}`;
-
-      ta.value = before + insertion + after;
-      const nextCursor = before.length + insertion.length;
-      ta.focus();
-      ta.setSelectionRange(nextCursor, nextCursor);
+      const currentVal = ta.value;
+      const needsLeadingSpace = currentVal.length > 0 && !/\s$/.test(currentVal);
+      ta.value = `${currentVal}${needsLeadingSpace ? ' ' : ''}${tag} `;
       updateCaptionCounters();
       showToast(`Added ${tag}`);
     };
@@ -1492,8 +1592,10 @@
       document.getElementById('postNotes').value = legacyNotes || '';
       document.getElementById('poolTagInput').value = '';
       document.getElementById('poolCollabInput').value = '';
+      document.getElementById('poolIdeaInput').value = '';
       updateCaptionCounters();
       updateCollabCopyStatus();
+      renderCaptionIdeasUI();
       renderHashtagPool();
       renderCollabPool();
 
@@ -1516,10 +1618,12 @@
       strip.innerHTML = workingSlides.map((id, idx) => `
         <div class="slide-card ${idx === selectedSlideIdx ? 'selected' : ''}" onclick="selectSlide(${idx})">
           <img src="${imageCache.get(id) || ''}" alt="Slide ${idx + 1}" />
-          <div class="slide-controls ${hasDelete ? 'has-delete' : ''}" onclick="event.stopPropagation()">
-            <button type="button" title="Move slide left" aria-label="Move slide left" onclick="moveSlide(${idx}, -1)">←</button>
-            <button type="button" title="Move slide right" aria-label="Move slide right" onclick="moveSlide(${idx}, 1)">→</button>
-            ${hasDelete ? `<button type="button" class="slide-del-btn" title="Delete slide" aria-label="Delete slide" onclick="removeSlide(${idx})">✕</button>` : `<span class="slide-idx-pill">${idx + 1}</span>`}
+          <div class="slide-controls" onclick="event.stopPropagation()">
+            <div class="slide-move-group">
+              <button type="button" class="slide-move-btn" title="Move slide left" aria-label="Move slide left" onclick="moveSlide(${idx}, -1)">←</button>
+              <button type="button" class="slide-move-btn" title="Move slide right" aria-label="Move slide right" onclick="moveSlide(${idx}, 1)">→</button>
+            </div>
+            ${hasDelete ? `<button type="button" class="slide-del-btn" title="Delete slide" aria-label="Delete slide" onclick="removeSlide(${idx})">✕</button>` : ''}
           </div>
         </div>
       `).join('');
@@ -1806,6 +1910,38 @@
       tmp.click();
     });
 
+    document.getElementById('captionIdeaSelect').addEventListener('change', (e) => {
+      const val = e.target.value;
+      if (val === '') return;
+      const idx = Number(val);
+      window.applyCaptionIdea(idx);
+      e.target.value = '';
+    });
+
+    async function addIdeaFromInput() {
+      const input = document.getElementById('poolIdeaInput');
+      const text = input.value.trim();
+      if (!text) return showToast('Enter a caption idea');
+      const p = getActiveProfile();
+      if (!p.captionIdeas.includes(text)) {
+        p.captionIdeas.push(text);
+        await saveState();
+        renderCaptionIdeasUI();
+        showToast('Saved caption idea');
+      } else {
+        showToast('Idea already saved');
+      }
+      input.value = '';
+    }
+
+    document.getElementById('addPoolIdeaBtn').addEventListener('click', addIdeaFromInput);
+    document.getElementById('poolIdeaInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addIdeaFromInput();
+      }
+    });
+
     document.getElementById('postCollabs').addEventListener('input', () => {
       collabCopyCursor = 0;
       updateCollabCopyStatus();
@@ -1930,7 +2066,7 @@
       const name = document.getElementById('newNameInput').value.trim() || handle;
       const id = 'p_' + Date.now();
       appState.profiles.push({
-        id, handle, name, bio: '', avatarId: null, hashtagPool: [], collabPool: [], posts: []
+        id, handle, name, bio: '', avatarId: null, hashtagPool: [], collabPool: [], captionIdeas: [], posts: []
       });
       appState.activeProfileId = id;
       document.getElementById('newHandleInput').value = '';
@@ -1983,7 +2119,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `gridplan-v2.0-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `gridplan-v2.1-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('Backup exported');
