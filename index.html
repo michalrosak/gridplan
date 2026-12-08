@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0f1115" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="GridPlan v2.1" />
-  <title>GridPlan v2.1 — Instagram Feed & Carousel Planner</title>
+  <meta name="apple-mobile-web-app-title" content="GridPlan v2.2" />
+  <title>GridPlan v2.2 — Instagram Feed & Carousel Planner</title>
   <style>
     :root {
       --bg: #0f1115;
@@ -521,6 +521,12 @@
       gap: 6px;
     }
 
+    .pool-chips.ideas-scroll {
+      max-height: 108px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
     .tag-chip-wrap {
       display: inline-flex;
       align-items: center;
@@ -751,7 +757,7 @@
           <span id="topHandle">@my_feed</span>
           <span>▾</span>
         </button>
-        <span class="version-pill">v2.1</span>
+        <span class="version-pill">v2.2</span>
       </div>
       <div class="top-actions">
         <button class="chip-btn" id="ratioToggleBtn" type="button">3:4</button>
@@ -817,7 +823,7 @@
   <div class="modal-backdrop" id="postModal">
     <div class="modal">
       <div class="modal-head">
-        <span id="postModalTitle">Edit Post (v2.1)</span>
+        <span id="postModalTitle">Edit Post &bull; Auto-saved (v2.2)</span>
         <button class="icon-btn" id="closePostModal" type="button">✕</button>
       </div>
       <div class="modal-body">
@@ -845,13 +851,6 @@
           </div>
 
           <div class="field-group">
-            <label class="field-label" for="captionIdeaSelect">Saved Caption Ideas</label>
-            <select id="captionIdeaSelect">
-              <option value="">Choose a saved caption idea...</option>
-            </select>
-          </div>
-
-          <div class="field-group">
             <label class="field-label" for="postCaption">
               Caption &amp; Hashtags (<span id="captionCount">0</span>/2200 &bull; <span id="hashtagCount">0</span> tags)
             </label>
@@ -860,14 +859,14 @@
 
           <div class="pool-box">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-size:12px;font-weight:700;">Caption Ideas Pool</span>
+              <span style="font-size:12px;font-weight:700;">Caption Ideas Pool (Tap to insert)</span>
               <span style="font-size:11px;color:var(--muted);" id="ideaPoolCountLabel">0 ideas</span>
             </div>
             <div class="pool-add-row">
-              <input type="text" id="poolIdeaInput" placeholder="Save a caption idea for dropdown..." />
+              <input type="text" id="poolIdeaInput" placeholder="Save a caption idea..." />
               <button class="secondary-btn" id="addPoolIdeaBtn" type="button">Save Idea</button>
             </div>
-            <div class="pool-chips" id="captionIdeaChips"></div>
+            <div class="pool-chips ideas-scroll" id="captionIdeaChips"></div>
           </div>
 
           <div class="pool-box">
@@ -919,8 +918,8 @@
           </div>
 
           <div class="row-actions" style="margin-top:4px;">
-            <button class="danger-btn" id="deletePostBtn" type="button">Delete</button>
-            <button class="primary-btn" id="savePostBtn" type="button">Save Changes</button>
+            <button class="danger-btn" id="deletePostBtn" type="button">Delete Post</button>
+            <span style="font-size:11px;color:var(--muted);">Changes auto-saved</span>
           </div>
         </div>
 
@@ -935,7 +934,7 @@
   <div class="modal-backdrop" id="profilesModal">
     <div class="modal">
       <div class="modal-head">
-        <span>Feeds &amp; Backup (v2.1)</span>
+        <span>Feeds &amp; Backup (v2.2)</span>
         <button class="icon-btn" id="closeProfilesModal" type="button">✕</button>
       </div>
       <div class="modal-body">
@@ -978,7 +977,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const APP_VERSION = 'v2.1';
+    const APP_VERSION = 'v2.2';
     const DB_NAME = 'GridPlanDB_v1';
     const STORE_STATE = 'state';
     const STORE_IMAGES = 'images';
@@ -1057,6 +1056,39 @@
     async function saveState() {
       appState.version = APP_VERSION;
       await idbPut(STORE_STATE, 'main', appState);
+    }
+
+    let autoSaveTimer = null;
+    async function persistEditingPost(refreshGrid = false) {
+      if (!editingPostId) return;
+      const p = getActiveProfile();
+      const post = p.posts.find(x => x.id === editingPostId);
+      if (!post) return;
+
+      post.status = document.getElementById('postStatus').value;
+      post.slides = [...workingSlides];
+      post.caption = document.getElementById('postCaption').value;
+      post.collabs = document.getElementById('postCollabs').value.trim();
+      post.notes = document.getElementById('postNotes').value;
+      post.music = {
+        title: document.getElementById('postMusicTitle').value.trim()
+      };
+
+      const planned = p.posts.filter(x => x.status !== 'live');
+      const live = p.posts.filter(x => x.status === 'live');
+      p.posts = [...planned, ...live];
+
+      await saveState();
+      if (refreshGrid) {
+        await renderGrid();
+      }
+    }
+
+    function scheduleAutoSave(refreshGrid = false) {
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = setTimeout(() => {
+        persistEditingPost(refreshGrid);
+      }, 150);
     }
 
     function getActiveProfile() {
@@ -1445,12 +1477,8 @@
     function renderCaptionIdeasUI() {
       const p = getActiveProfile();
       const ideas = p.captionIdeas || [];
-      const selectEl = document.getElementById('captionIdeaSelect');
       const chipsEl = document.getElementById('captionIdeaChips');
       document.getElementById('ideaPoolCountLabel').textContent = `${ideas.length} ${ideas.length === 1 ? 'idea' : 'ideas'}`;
-
-      selectEl.innerHTML = `<option value="">Choose a saved caption idea...</option>` +
-        ideas.map((idea, i) => `<option value="${i}">${escapeHtml(idea.length > 64 ? idea.slice(0, 64) + '…' : idea)}</option>`).join('');
 
       if (!ideas.length) {
         chipsEl.innerHTML = `<span style="font-size:11px;color:var(--muted);">No saved caption ideas yet.</span>`;
@@ -1477,6 +1505,7 @@
         ta.value = `${ta.value}${needsSpace ? ' ' : ''}${idea}`;
       }
       updateCaptionCounters();
+      scheduleAutoSave(true);
       showToast('Inserted caption idea');
     };
 
@@ -1535,6 +1564,7 @@
       const needsLeadingSpace = currentVal.length > 0 && !/\s$/.test(currentVal);
       ta.value = `${currentVal}${needsLeadingSpace ? ' ' : ''}${tag} `;
       updateCaptionCounters();
+      scheduleAutoSave(true);
       showToast(`Added ${tag}`);
     };
 
@@ -1559,6 +1589,7 @@
       input.value = parts.join(', ');
       collabCopyCursor = 0;
       updateCollabCopyStatus();
+      scheduleAutoSave(true);
       showToast(`Added ${handle}`);
     };
 
@@ -1637,12 +1668,14 @@
       workingSlides.splice(target, 0, s);
       selectedSlideIdx = target;
       renderFilmstrip();
+      scheduleAutoSave(true);
     };
     window.removeSlide = (idx) => {
       if (workingSlides.length <= 1) return;
       workingSlides.splice(idx, 1);
       selectedSlideIdx = Math.max(0, selectedSlideIdx - 1);
       renderFilmstrip();
+      scheduleAutoSave(true);
     };
 
     function switchEditorTab(tab) {
@@ -1753,7 +1786,7 @@
       const caption = document.getElementById('postCaption').value;
       post.caption = caption;
       post.collabs = document.getElementById('postCollabs').value.trim();
-      post.notes = document.getElementById('postNotes').value.trim();
+      post.notes = document.getElementById('postNotes').value;
       post.slides = [...workingSlides];
       post.music = {
         title: document.getElementById('postMusicTitle').value.trim()
@@ -1861,7 +1894,11 @@
     document.getElementById('profileSwitcherBtn').addEventListener('click', openProfilesModal);
     document.getElementById('menuBtn').addEventListener('click', openProfilesModal);
     document.getElementById('closeProfilesModal').addEventListener('click', () => document.getElementById('profilesModal').classList.remove('open'));
-    document.getElementById('closePostModal').addEventListener('click', () => document.getElementById('postModal').classList.remove('open'));
+    document.getElementById('closePostModal').addEventListener('click', async () => {
+      clearTimeout(autoSaveTimer);
+      await persistEditingPost(true);
+      document.getElementById('postModal').classList.remove('open');
+    });
 
     document.querySelectorAll('.nav-item').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1905,17 +1942,10 @@
         }
         selectedSlideIdx = workingSlides.length - 1;
         renderFilmstrip();
+        await persistEditingPost(true);
         tmp.remove();
       };
       tmp.click();
-    });
-
-    document.getElementById('captionIdeaSelect').addEventListener('change', (e) => {
-      const val = e.target.value;
-      if (val === '') return;
-      const idx = Number(val);
-      window.applyCaptionIdea(idx);
-      e.target.value = '';
     });
 
     async function addIdeaFromInput() {
@@ -1945,6 +1975,7 @@
     document.getElementById('postCollabs').addEventListener('input', () => {
       collabCopyCursor = 0;
       updateCollabCopyStatus();
+      scheduleAutoSave(true);
     });
     document.getElementById('copyNextCollabBtn').addEventListener('click', copyNextCollabName);
 
@@ -2012,7 +2043,14 @@
       }
     });
 
-    document.getElementById('postCaption').addEventListener('input', updateCaptionCounters);
+    document.getElementById('postStatus').addEventListener('change', () => scheduleAutoSave(true));
+    document.getElementById('postCaption').addEventListener('input', () => {
+      updateCaptionCounters();
+      scheduleAutoSave(true);
+    });
+    document.getElementById('postMusicTitle').addEventListener('input', () => scheduleAutoSave(true));
+    document.getElementById('postNotes').addEventListener('input', () => scheduleAutoSave(true));
+
     document.getElementById('tabEditPost').addEventListener('click', () => switchEditorTab('edit'));
     document.getElementById('tabPreviewPost').addEventListener('click', () => switchEditorTab('preview'));
 
@@ -2028,31 +2066,11 @@
 
     document.getElementById('publishPostBtn').addEventListener('click', publishCurrentPost);
 
-    document.getElementById('savePostBtn').addEventListener('click', async () => {
-      const p = getActiveProfile();
-      const post = p.posts.find(x => x.id === editingPostId);
-      if (!post) return;
-      post.status = document.getElementById('postStatus').value;
-      post.slides = [...workingSlides];
-      post.caption = document.getElementById('postCaption').value;
-      post.collabs = document.getElementById('postCollabs').value.trim();
-      post.notes = document.getElementById('postNotes').value.trim();
-      post.music = {
-        title: document.getElementById('postMusicTitle').value.trim()
-      };
-      const planned = p.posts.filter(x => x.status !== 'live');
-      const live = p.posts.filter(x => x.status === 'live');
-      p.posts = [...planned, ...live];
-
-      await saveState();
-      document.getElementById('postModal').classList.remove('open');
-      await renderGrid();
-      showToast('Post saved');
-    });
-
     document.getElementById('deletePostBtn').addEventListener('click', async () => {
+      clearTimeout(autoSaveTimer);
       const p = getActiveProfile();
       p.posts = p.posts.filter(x => x.id !== editingPostId);
+      editingPostId = null;
       await saveState();
       document.getElementById('postModal').classList.remove('open');
       await renderGrid();
@@ -2119,7 +2137,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `gridplan-v2.1-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `gridplan-v2.2-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('Backup exported');
