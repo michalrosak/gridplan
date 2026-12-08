@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0f1115" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="GridPlan v2.3" />
-  <title>GridPlan v2.3 — Instagram Feed & Carousel Planner</title>
+  <meta name="apple-mobile-web-app-title" content="GridPlan v2.4" />
+  <title>GridPlan v2.4 — Instagram Feed & Carousel Planner</title>
   <style>
     :root {
       --bg: #0f1115;
@@ -22,6 +22,7 @@
       --warn: #eab308;
       --danger: #ef4444;
       --radius: 14px;
+      --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
@@ -55,10 +56,11 @@
       position: sticky;
       top: 0;
       z-index: 20;
-      background: rgba(15, 17, 21, 0.92);
+      background: rgba(15, 17, 21, 0.94);
       backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
-      padding: 10px 14px;
+      padding: calc(10px + var(--safe-top)) 14px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -404,6 +406,7 @@
       max-width: 520px;
       background: rgba(15, 17, 21, 0.95);
       backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       border-top: 1px solid var(--border);
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -437,6 +440,7 @@
       display: none;
       align-items: flex-end;
       justify-content: center;
+      padding-top: var(--safe-top);
     }
 
     .modal-backdrop.open { display: flex; }
@@ -444,7 +448,7 @@
     .modal {
       width: 100%;
       max-width: 520px;
-      max-height: 92dvh;
+      max-height: calc(92dvh - var(--safe-top));
       background: var(--surface);
       border-top-left-radius: 20px;
       border-top-right-radius: 20px;
@@ -464,7 +468,7 @@
     }
 
     .modal-body {
-      padding: 14px 16px 24px;
+      padding: 14px 16px calc(24px + var(--safe-bottom));
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -778,7 +782,7 @@
           <span id="topHandle">@my_feed</span>
           <span>▾</span>
         </button>
-        <span class="version-pill">v2.3</span>
+        <span class="version-pill">v2.4</span>
       </div>
       <div class="top-actions">
         <button class="chip-btn" id="ratioToggleBtn" type="button">3:4</button>
@@ -844,7 +848,7 @@
   <div class="modal-backdrop" id="postModal">
     <div class="modal">
       <div class="modal-head">
-        <span id="postModalTitle">Edit Post &bull; Auto-saved (v2.3)</span>
+        <span id="postModalTitle">Edit Post &bull; Auto-saved (v2.4)</span>
         <button class="icon-btn" id="closePostModal" type="button">✕</button>
       </div>
       <div class="modal-body">
@@ -967,7 +971,7 @@
   <div class="modal-backdrop" id="profilesModal">
     <div class="modal">
       <div class="modal-head">
-        <span>Feeds &amp; Backup (v2.3)</span>
+        <span>Feeds &amp; Backup (v2.4)</span>
         <button class="icon-btn" id="closeProfilesModal" type="button">✕</button>
       </div>
       <div class="modal-body">
@@ -1010,7 +1014,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const APP_VERSION = 'v2.3';
+    const APP_VERSION = 'v2.4';
     const MAX_HASHTAGS = 5;
     const DB_NAME = 'GridPlanDB_v1';
     const STORE_STATE = 'state';
@@ -2317,7 +2321,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `gridplan-v2.3-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `gridplan-v2.4-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('Backup exported');
