@@ -60,27 +60,32 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
     }
 
     .profile-btn {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--text);
       padding: 6px 10px;
       border-radius: 999px;
       font-weight: 600;
-      font-size: 14px;
+      font-size: 13px;
       cursor: pointer;
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .top-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+      flex-shrink: 0;
     }
 
     .chip-btn, .icon-btn {
@@ -88,15 +93,16 @@
       border: 1px solid var(--border);
       color: var(--text);
       border-radius: 10px;
-      padding: 6px 10px;
+      padding: 6px 9px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
     }
 
     .chip-btn.active {
       border-color: var(--accent);
-      background: rgba(225, 48, 108, 0.16);
+      background: rgba(225, 48, 108, 0.18);
       color: #ff8ab3;
     }
 
@@ -160,35 +166,20 @@
     .bio-name { font-weight: 700; }
     .bio-text { color: var(--muted); white-space: pre-line; margin-top: 2px; }
 
-    .highlights {
-      display: flex;
-      gap: 12px;
-      overflow-x: auto;
-      padding-top: 12px;
-      scrollbar-width: none;
-    }
-    .highlights::-webkit-scrollbar { display: none; }
-
-    .hl-item {
-      display: flex;
-      flex-direction: column;
+    /* Swap Banner */
+    .swap-bar {
+      display: none;
       align-items: center;
-      gap: 4px;
-      min-width: 58px;
-      font-size: 11px;
-      color: var(--muted);
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      background: rgba(225, 48, 108, 0.14);
+      border-bottom: 1px solid rgba(225, 48, 108, 0.45);
+      font-size: 12px;
     }
 
-    .hl-ring {
-      width: 52px;
-      height: 52px;
-      border-radius: 50%;
-      border: 1.5px solid var(--border);
-      background: var(--surface);
+    .swap-bar.active {
       display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 18px;
     }
 
     /* Toolbar */
@@ -222,6 +213,30 @@
 
     .tile.ratio-3-4 { aspect-ratio: 3 / 4; }
     .tile.ratio-1-1 { aspect-ratio: 1 / 1; }
+
+    .tile.swap-selected {
+      outline: 3px solid var(--accent);
+      outline-offset: -3px;
+    }
+
+    .swap-order-badge {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      min-width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 6px;
+      z-index: 3;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+    }
 
     .tile img {
       width: 100%;
@@ -303,6 +318,12 @@
       cursor: pointer;
     }
 
+    .primary-btn.sm {
+      padding: 6px 12px;
+      font-size: 12px;
+      border-radius: 9px;
+    }
+
     .secondary-btn {
       background: var(--surface-2);
       color: var(--text);
@@ -312,6 +333,12 @@
       font-weight: 600;
       font-size: 13px;
       cursor: pointer;
+    }
+
+    .secondary-btn.sm {
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 9px;
     }
 
     .danger-btn {
@@ -408,13 +435,18 @@
       gap: 12px;
     }
 
-    label {
+    .field-group {
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 6px;
+    }
+
+    .field-label {
+      display: block;
       font-size: 12px;
       color: var(--muted);
       font-weight: 600;
+      line-height: 1.35;
     }
 
     input[type="text"], textarea, select {
@@ -429,6 +461,7 @@
     }
 
     textarea { min-height: 96px; resize: vertical; }
+    textarea.music-notes { min-height: 110px; }
 
     /* Hashtag Pool */
     .pool-box {
@@ -620,11 +653,20 @@
       <div class="top-actions">
         <button class="chip-btn" id="ratioToggleBtn" type="button">3:4</button>
         <button class="chip-btn" id="dragModeBtn" type="button" title="Toggle drag behavior">Drag: Hold</button>
+        <button class="chip-btn" id="swapModeBtn" type="button" title="Swap pairs of selected posts">🔁</button>
         <button class="icon-btn" id="menuBtn" type="button" aria-label="Menu">☰</button>
       </div>
     </header>
 
     <section class="profile-header" id="profileHeader"></section>
+
+    <div class="swap-bar" id="swapBar">
+      <span id="swapStatusText">Swap mode: select 2, 4, 6... posts</span>
+      <div style="display:flex;gap:6px;">
+        <button class="secondary-btn sm" id="cancelSwapBtn" type="button">Cancel</button>
+        <button class="primary-btn sm" id="confirmSwapBtn" type="button">OK</button>
+      </div>
+    </div>
 
     <div class="toolbar">
       <span id="gridSummary">0 posts shown</span>
@@ -662,7 +704,7 @@
     </nav>
   </div>
 
-  <!-- Hidden File Inputs (iOS-friendly accept for Files & Photos) -->
+  <!-- Hidden File Inputs -->
   <input type="file" id="singlePhotoInput" accept="image/*,.heic,.heif,.webp,.avif,.png,.jpg,.jpeg" style="display:none;" />
   <input type="file" id="carouselPhotoInput" accept="image/*,.heic,.heif,.webp,.avif,.png,.jpg,.jpeg" multiple style="display:none;" />
   <input type="file" id="avatarPhotoInput" accept="image/*,.heic,.heif,.webp,.avif,.png,.jpg,.jpeg" style="display:none;" />
@@ -685,24 +727,26 @@
         </div>
 
         <div id="editPostPane" style="display:flex;flex-direction:column;gap:12px;">
-          <div>
-            <label>Slides (<span id="slideCountLabel">1</span>)</label>
+          <div class="field-group">
+            <span class="field-label">Slides (<span id="slideCountLabel">1</span>)</span>
             <div class="filmstrip" id="slideFilmstrip"></div>
           </div>
 
-          <label>
-            Status
+          <div class="field-group">
+            <label class="field-label" for="postStatus">Status</label>
             <select id="postStatus">
               <option value="draft">Draft (Planned)</option>
               <option value="ready">Ready to Publish</option>
               <option value="live">Published (Pinned to Bottom)</option>
             </select>
-          </label>
+          </div>
 
-          <label>
-            Caption & Hashtags (<span id="captionCount">0</span>/2200 • <span id="hashtagCount">0</span> tags)
+          <div class="field-group">
+            <label class="field-label" for="postCaption">
+              Caption &amp; Hashtags (<span id="captionCount">0</span>/2200 &bull; <span id="hashtagCount">0</span> tags)
+            </label>
             <textarea id="postCaption" maxlength="2200" placeholder="Write your caption and #hashtags..."></textarea>
-          </label>
+          </div>
 
           <div class="pool-box">
             <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -718,22 +762,17 @@
 
           <div class="row-actions">
             <button class="secondary-btn" id="copyCaptionBtn" type="button">Copy Caption</button>
+            <button class="primary-btn" id="publishPostBtn" type="button">Publish</button>
           </div>
 
-          <label>
-            Music / Audio Track
-            <input type="text" id="postMusicTitle" placeholder="e.g. Midnight City" />
-          </label>
+          <div class="field-group">
+            <label class="field-label" for="postMusicTitle">Music / Audio Track</label>
+            <input type="text" id="postMusicTitle" placeholder="e.g. Midnight City — M83" />
+          </div>
 
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <label>
-              Artist / Creator
-              <input type="text" id="postMusicArtist" placeholder="e.g. M83" />
-            </label>
-            <label>
-              Start / Audio Note
-              <input type="text" id="postMusicNote" placeholder="e.g. 0:42 chorus" />
-            </label>
+          <div class="field-group">
+            <label class="field-label" for="postMusicNotes">Music / Audio Notes</label>
+            <textarea class="music-notes" id="postMusicNotes" placeholder="Start timestamp, transition cue, vibe, or audio notes..."></textarea>
           </div>
 
           <div class="row-actions" style="margin-top:4px;">
@@ -753,7 +792,7 @@
   <div class="modal-backdrop" id="profilesModal">
     <div class="modal">
       <div class="modal-head">
-        <span>Feeds & Backup</span>
+        <span>Feeds &amp; Backup</span>
         <button class="icon-btn" id="closeProfilesModal" type="button">✕</button>
       </div>
       <div class="modal-body">
@@ -770,21 +809,20 @@
           <strong style="font-size:13px;">Edit Current Profile</strong>
           <div class="row-actions">
             <button class="secondary-btn" id="changeAvatarBtn" type="button">Change Avatar</button>
-            <button class="secondary-btn" id="addHighlightBtn" type="button">+ Highlight</button>
           </div>
-          <label>
-            Display Name
+          <div class="field-group">
+            <label class="field-label" for="editDisplayName">Display Name</label>
             <input type="text" id="editDisplayName" />
-          </label>
-          <label>
-            Bio
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="editBio">Bio</label>
             <textarea id="editBio" style="min-height:68px;"></textarea>
-          </label>
+          </div>
           <button class="secondary-btn" id="saveProfileMetaBtn" type="button">Save Profile Info</button>
         </div>
 
         <div style="border-top:1px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:8px;">
-          <strong style="font-size:13px;">Backup & Restore (JSON)</strong>
+          <strong style="font-size:13px;">Backup &amp; Restore (JSON)</strong>
           <div class="row-actions">
             <button class="secondary-btn" id="exportBackupBtn" type="button">Export Backup</button>
             <button class="secondary-btn" id="importBackupBtn" type="button">Import Backup</button>
@@ -814,7 +852,6 @@
           name: 'My Visual Feed',
           bio: 'Planning aesthetics, carousels & audio cues.\nTap any tile to edit caption & music.',
           avatarId: null,
-          highlights: [{ emoji: '✦', label: 'Aesthetic' }, { emoji: '♪', label: 'Sounds' }],
           hashtagPool: ['#feedgoals', '#visualstory', '#carousel'],
           posts: []
         }
@@ -827,12 +864,15 @@
     let previewSlideIdx = 0;
     let draggedPostId = null;
 
+    let swapMode = false;
+    let swapSelection = [];
+
     const toastEl = document.getElementById('toast');
     function showToast(msg) {
       toastEl.textContent = msg;
       toastEl.classList.add('show');
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2000);
+      showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2200);
     }
 
     function openDB() {
@@ -897,6 +937,71 @@
       return dataUrl || '';
     }
 
+    function updateSwapBar() {
+      const bar = document.getElementById('swapBar');
+      const btn = document.getElementById('swapModeBtn');
+      const okBtn = document.getElementById('confirmSwapBtn');
+      const status = document.getElementById('swapStatusText');
+
+      btn.classList.toggle('active', swapMode);
+      bar.classList.toggle('active', swapMode);
+
+      if (!swapMode) return;
+      const count = swapSelection.length;
+      const isEvenPairs = count >= 2 && count % 2 === 0;
+      okBtn.disabled = !isEvenPairs;
+      okBtn.style.opacity = isEvenPairs ? '1' : '0.45';
+
+      if (count === 0) {
+        status.textContent = 'Swap mode: select 2, 4, 6... posts';
+      } else if (!isEvenPairs) {
+        status.textContent = `${count} selected — pick ${count + 1} (even number) to swap halves`;
+      } else {
+        const half = count / 2;
+        status.textContent = `${count} selected: first ${half} ↔ last ${half}`;
+      }
+    }
+
+    function toggleSwapMode() {
+      swapMode = !swapMode;
+      swapSelection = [];
+      updateSwapBar();
+      renderGrid();
+      if (swapMode) showToast('Select 2, 4, 6... tiles to swap');
+    }
+
+    async function executePairSwap() {
+      const count = swapSelection.length;
+      if (count < 2 || count % 2 !== 0) return;
+
+      const p = getActiveProfile();
+      const half = count / 2;
+      const indices = swapSelection
+        .map(id => p.posts.findIndex(post => post.id === id))
+        .filter(idx => idx >= 0);
+
+      if (indices.length !== count) return;
+
+      for (let i = 0; i < half; i++) {
+        const idxA = indices[i];
+        const idxB = indices[i + half];
+        const temp = p.posts[idxA];
+        p.posts[idxA] = p.posts[idxB];
+        p.posts[idxB] = temp;
+      }
+
+      const planned = p.posts.filter(x => x.status !== 'live');
+      const live = p.posts.filter(x => x.status === 'live');
+      p.posts = [...planned, ...live];
+
+      swapMode = false;
+      swapSelection = [];
+      updateSwapBar();
+      await saveState();
+      await renderGrid();
+      showToast(`Swapped ${half} pair${half > 1 ? 's' : ''}`);
+    }
+
     function renderTopAndProfile() {
       const p = getActiveProfile();
       document.getElementById('topHandle').textContent = p.handle;
@@ -921,14 +1026,6 @@
         <div class="bio-block">
           <div class="bio-name">${escapeHtml(p.name || p.handle)}</div>
           <div class="bio-text">${escapeHtml(p.bio || '')}</div>
-        </div>
-        <div class="highlights">
-          ${(p.highlights || []).map(h => `
-            <div class="hl-item">
-              <div class="hl-ring">${escapeHtml(h.emoji || '★')}</div>
-              <span>${escapeHtml(h.label || 'Highlight')}</span>
-            </div>
-          `).join('')}
         </div>
       `;
     }
@@ -966,15 +1063,19 @@
 
       grid.innerHTML = visiblePosts.map(post => {
         const coverUrl = imageCache.get(post.slides?.[0]) || '';
-        const hasMusic = Boolean(post.music?.title);
+        const hasMusic = Boolean(post.music?.title || post.music?.notes);
         const isCarousel = (post.slides?.length || 0) > 1;
         const dotClass = post.status === 'live' ? 'dot-live' : post.status === 'ready' ? 'dot-ready' : 'dot-draft';
         const statusLabel = post.status === 'live' ? 'LIVE' : post.status === 'ready' ? 'READY' : 'DRAFT';
 
+        const swapIdx = swapSelection.indexOf(post.id);
+        const isSelected = swapIdx !== -1;
+
         return `
-          <div class="tile ratio-${appState.ratio === '1:1' ? '1-1' : '3-4'}"
-               draggable="true"
+          <div class="tile ratio-${appState.ratio === '1:1' ? '1-1' : '3-4'} ${isSelected ? 'swap-selected' : ''}"
+               draggable="${swapMode ? 'false' : 'true'}"
                data-post-id="${post.id}">
+            ${isSelected ? `<span class="swap-order-badge">${swapIdx + 1}</span>` : ''}
             ${coverUrl ? `<img src="${coverUrl}" alt="Post" />` : ''}
             <div class="tile-badges">
               ${hasMusic ? `<span class="badge">♪</span>` : ''}
@@ -999,8 +1100,22 @@
         let moved = false;
 
         tile.addEventListener('click', () => {
-          if (!moved) openPostEditor(postId);
+          if (moved) return;
+          if (swapMode) {
+            const existing = swapSelection.indexOf(postId);
+            if (existing !== -1) {
+              swapSelection.splice(existing, 1);
+            } else {
+              swapSelection.push(postId);
+            }
+            updateSwapBar();
+            renderGrid();
+            return;
+          }
+          openPostEditor(postId);
         });
+
+        if (swapMode) return;
 
         tile.addEventListener('dragstart', (e) => {
           draggedPostId = postId;
@@ -1103,7 +1218,7 @@
           status: 'draft',
           slides: slideIds,
           caption: '',
-          music: { title: '', artist: '', note: '' }
+          music: { title: '', notes: '' }
         };
         p.posts.unshift(newPost);
         await saveState();
@@ -1117,7 +1232,7 @@
             status: 'draft',
             slides: [imgId],
             caption: '',
-            music: { title: '', artist: '', note: '' }
+            music: { title: '', notes: '' }
           });
         }
         await saveState();
@@ -1191,11 +1306,13 @@
 
       await Promise.all(workingSlides.map(loadImageUrl));
 
+      const legacyMusic = [post.music?.title, post.music?.artist].filter(Boolean).join(' • ');
+      const legacyNotes = [post.music?.notes, post.music?.note].filter(Boolean).join('\n');
+
       document.getElementById('postStatus').value = post.status || 'draft';
       document.getElementById('postCaption').value = post.caption || '';
-      document.getElementById('postMusicTitle').value = post.music?.title || '';
-      document.getElementById('postMusicArtist').value = post.music?.artist || '';
-      document.getElementById('postMusicNote').value = post.music?.note || '';
+      document.getElementById('postMusicTitle').value = legacyMusic || '';
+      document.getElementById('postMusicNotes').value = legacyNotes || '';
       document.getElementById('poolTagInput').value = '';
       updateCaptionCounters();
       renderHashtagPool();
@@ -1259,12 +1376,11 @@
       const slideId = workingSlides[previewSlideIdx] || workingSlides[0];
       const slideUrl = imageCache.get(slideId) || '';
       const musicTitle = document.getElementById('postMusicTitle').value.trim();
-      const musicArtist = document.getElementById('postMusicArtist').value.trim();
-      const musicNote = document.getElementById('postMusicNote').value.trim();
+      const musicNotes = document.getElementById('postMusicNotes').value.trim();
       const caption = document.getElementById('postCaption').value;
 
       const musicLine = musicTitle
-        ? `♪ ${escapeHtml(musicTitle)}${musicArtist ? ' • ' + escapeHtml(musicArtist) : ''}${musicNote ? ' (' + escapeHtml(musicNote) + ')' : ''}`
+        ? `♪ ${escapeHtml(musicTitle)}${musicNotes ? ' • ' + escapeHtml(musicNotes.split('\n')[0]) : ''}`
         : 'No audio selected';
 
       document.getElementById('igPreviewCard').innerHTML = `
@@ -1301,6 +1417,82 @@
       renderIgPreview();
     };
 
+    function dataUrlToFile(dataUrl, filename) {
+      const parts = dataUrl.split(',');
+      const mimeMatch = parts[0].match(/:(.*?);/);
+      const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+      const ext = mime.split('/')[1]?.replace('jpeg', 'jpg') || 'jpg';
+      const binary = atob(parts[1]);
+      const len = binary.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+      return new File([bytes], `${filename}.${ext}`, { type: mime });
+    }
+
+    async function exportSlidesToPhotosLibrary(slideIds) {
+      await Promise.all(slideIds.map(loadImageUrl));
+      const files = [];
+      slideIds.forEach((id, idx) => {
+        const url = imageCache.get(id);
+        if (url && url.startsWith('data:')) {
+          files.push(dataUrlToFile(url, `gridplan-slide-${idx + 1}`));
+        }
+      });
+
+      if (!files.length) return;
+
+      if (navigator.canShare && navigator.share && navigator.canShare({ files })) {
+        try {
+          await navigator.share({ files });
+          return;
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
+        }
+      }
+
+      // Fallback download if Web Share with files isn't supported
+      files.forEach((file, idx) => {
+        const u = URL.createObjectURL(file);
+        const a = document.createElement('a');
+        a.href = u;
+        a.download = file.name || `gridplan-${idx + 1}.jpg`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(u), 1500);
+      });
+    }
+
+    async function publishCurrentPost() {
+      const p = getActiveProfile();
+      const post = p.posts.find(x => x.id === editingPostId);
+      if (!post) return;
+
+      const caption = document.getElementById('postCaption').value;
+      post.caption = caption;
+      post.slides = [...workingSlides];
+      post.music = {
+        title: document.getElementById('postMusicTitle').value.trim(),
+        notes: document.getElementById('postMusicNotes').value.trim()
+      };
+      post.status = 'live';
+      document.getElementById('postStatus').value = 'live';
+
+      const planned = p.posts.filter(x => x.status !== 'live');
+      const live = p.posts.filter(x => x.status === 'live');
+      p.posts = [...planned, ...live];
+      await saveState();
+
+      if (caption) {
+        try {
+          await navigator.clipboard.writeText(caption);
+        } catch {}
+      }
+
+      await exportSlidesToPhotosLibrary(workingSlides);
+      document.getElementById('postModal').classList.remove('open');
+      await renderGrid();
+      showToast('Caption copied & image exported');
+    }
+
     // Profiles Modal
     async function openProfilesModal() {
       const p = getActiveProfile();
@@ -1328,6 +1520,8 @@
     }
 
     window.switchProfile = async (id) => {
+      swapSelection = [];
+      updateSwapBar();
       appState.activeProfileId = id;
       await saveState();
       await renderGrid();
@@ -1347,6 +1541,8 @@
       if (appState.activeProfileId === id) {
         appState.activeProfileId = appState.profiles[0].id;
       }
+      swapSelection = [];
+      updateSwapBar();
       await saveState();
       await renderGrid();
       await openProfilesModal();
@@ -1361,11 +1557,20 @@
     });
 
     document.getElementById('dragModeBtn').addEventListener('click', async () => {
+      if (swapMode) {
+        swapMode = false;
+        swapSelection = [];
+        updateSwapBar();
+      }
       appState.instantDrag = !appState.instantDrag;
       await saveState();
-      renderTopAndProfile();
+      renderGrid();
       showToast(appState.instantDrag ? 'Instant drag enabled' : 'Press & hold to drag');
     });
+
+    document.getElementById('swapModeBtn').addEventListener('click', toggleSwapMode);
+    document.getElementById('cancelSwapBtn').addEventListener('click', toggleSwapMode);
+    document.getElementById('confirmSwapBtn').addEventListener('click', executePairSwap);
 
     document.getElementById('statusFilter').addEventListener('change', renderGrid);
     document.getElementById('profileSwitcherBtn').addEventListener('click', openProfilesModal);
@@ -1466,6 +1671,8 @@
       }
     });
 
+    document.getElementById('publishPostBtn').addEventListener('click', publishCurrentPost);
+
     document.getElementById('savePostBtn').addEventListener('click', async () => {
       const p = getActiveProfile();
       const post = p.posts.find(x => x.id === editingPostId);
@@ -1475,8 +1682,7 @@
       post.caption = document.getElementById('postCaption').value;
       post.music = {
         title: document.getElementById('postMusicTitle').value.trim(),
-        artist: document.getElementById('postMusicArtist').value.trim(),
-        note: document.getElementById('postMusicNote').value.trim()
+        notes: document.getElementById('postMusicNotes').value.trim()
       };
       const planned = p.posts.filter(x => x.status !== 'live');
       const live = p.posts.filter(x => x.status === 'live');
@@ -1504,7 +1710,7 @@
       const name = document.getElementById('newNameInput').value.trim() || handle;
       const id = 'p_' + Date.now();
       appState.profiles.push({
-        id, handle, name, bio: '', avatarId: null, highlights: [], hashtagPool: [], posts: []
+        id, handle, name, bio: '', avatarId: null, hashtagPool: [], posts: []
       });
       appState.activeProfileId = id;
       document.getElementById('newHandleInput').value = '';
@@ -1539,15 +1745,6 @@
       await saveState();
       renderTopAndProfile();
       showToast('Avatar updated');
-    });
-
-    document.getElementById('addHighlightBtn').addEventListener('click', async () => {
-      const p = getActiveProfile();
-      p.highlights = p.highlights || [];
-      p.highlights.push({ emoji: '★', label: 'New' });
-      await saveState();
-      renderTopAndProfile();
-      showToast('Highlight added');
     });
 
     document.getElementById('exportBackupBtn').addEventListener('click', async () => {
