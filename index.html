@@ -461,9 +461,9 @@
     }
 
     textarea { min-height: 96px; resize: vertical; }
-    textarea.music-notes { min-height: 110px; }
+    textarea.post-notes { min-height: 110px; }
 
-    /* Hashtag Pool */
+    /* Pools (Hashtags & Collabs) */
     .pool-box {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -498,6 +498,16 @@
       background: none;
       border: none;
       color: #ff9ec2;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 8px 5px 10px;
+      cursor: pointer;
+    }
+
+    .collab-insert-btn {
+      background: none;
+      border: none;
+      color: #93c5fd;
       font-size: 12px;
       font-weight: 600;
       padding: 5px 8px 5px 10px;
@@ -653,7 +663,7 @@
       <div class="top-actions">
         <button class="chip-btn" id="ratioToggleBtn" type="button">3:4</button>
         <button class="chip-btn" id="dragModeBtn" type="button" title="Toggle drag behavior">Drag: Hold</button>
-        <button class="chip-btn" id="swapModeBtn" type="button" title="Swap pairs of selected posts">🔁</button>
+        <button class="chip-btn" id="swapModeBtn" type="button" title="Swap halves of selected posts">🔁</button>
         <button class="icon-btn" id="menuBtn" type="button" aria-label="Menu">☰</button>
       </div>
     </header>
@@ -750,7 +760,7 @@
 
           <div class="pool-box">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-size:12px;font-weight:700;">Hashtag Pool (Tap to insert)</span>
+              <span style="font-size:12px;font-weight:700;">Hashtag Pool (Tap to insert into caption)</span>
               <span style="font-size:11px;color:var(--muted);" id="poolCountLabel">0 tags</span>
             </div>
             <div class="pool-add-row">
@@ -758,6 +768,23 @@
               <button class="secondary-btn" id="addPoolTagBtn" type="button">Add</button>
             </div>
             <div class="pool-chips" id="hashtagPoolChips"></div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="postCollabs">Collabs</label>
+            <input type="text" id="postCollabs" placeholder="@partner1, @partner2" />
+          </div>
+
+          <div class="pool-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:12px;font-weight:700;">Saved Collabs (Tap to add to Collabs)</span>
+              <span style="font-size:11px;color:var(--muted);" id="collabPoolCountLabel">0 profiles</span>
+            </div>
+            <div class="pool-add-row">
+              <input type="text" id="poolCollabInput" placeholder="Save frequent @profiles (e.g. @brand, @creator)" />
+              <button class="secondary-btn" id="addPoolCollabBtn" type="button">Add</button>
+            </div>
+            <div class="pool-chips" id="collabPoolChips"></div>
           </div>
 
           <div class="row-actions">
@@ -771,8 +798,8 @@
           </div>
 
           <div class="field-group">
-            <label class="field-label" for="postMusicNotes">Music / Audio Notes</label>
-            <textarea class="music-notes" id="postMusicNotes" placeholder="Start timestamp, transition cue, vibe, or audio notes..."></textarea>
+            <label class="field-label" for="postNotes">Notes</label>
+            <textarea class="post-notes" id="postNotes" placeholder="General reminders, ideas, audio cues, or notes for this post..."></textarea>
           </div>
 
           <div class="row-actions" style="margin-top:4px;">
@@ -850,9 +877,10 @@
           id: 'p_main',
           handle: '@my_feed',
           name: 'My Visual Feed',
-          bio: 'Planning aesthetics, carousels & audio cues.\nTap any tile to edit caption & music.',
+          bio: 'Planning aesthetics, carousels & posts.\nTap any tile to edit caption, collabs & notes.',
           avatarId: null,
           hashtagPool: ['#feedgoals', '#visualstory', '#carousel'],
+          collabPool: [],
           posts: []
         }
       ]
@@ -913,6 +941,7 @@
     function getActiveProfile() {
       const p = appState.profiles.find(pr => pr.id === appState.activeProfileId) || appState.profiles[0];
       if (!Array.isArray(p.hashtagPool)) p.hashtagPool = [];
+      if (!Array.isArray(p.collabPool)) p.collabPool = [];
       return p;
     }
 
@@ -955,10 +984,10 @@
       if (count === 0) {
         status.textContent = 'Swap mode: select 2, 4, 6... posts';
       } else if (!isEvenPairs) {
-        status.textContent = `${count} selected — pick ${count + 1} (even number) to swap halves`;
+        status.textContent = `${count} selected — pick ${count + 1} (even number) to swap`;
       } else {
         const half = count / 2;
-        status.textContent = `${count} selected: first ${half} ↔ last ${half}`;
+        status.textContent = `${count} selected: 1↔${half + 1}${half > 1 ? `, 2↔${half + 2}...` : ''}`;
       }
     }
 
@@ -1063,7 +1092,7 @@
 
       grid.innerHTML = visiblePosts.map(post => {
         const coverUrl = imageCache.get(post.slides?.[0]) || '';
-        const hasMusic = Boolean(post.music?.title || post.music?.notes);
+        const hasMusic = Boolean(post.music?.title);
         const isCarousel = (post.slides?.length || 0) > 1;
         const dotClass = post.status === 'live' ? 'dot-live' : post.status === 'ready' ? 'dot-ready' : 'dot-draft';
         const statusLabel = post.status === 'live' ? 'LIVE' : post.status === 'ready' ? 'READY' : 'DRAFT';
@@ -1083,7 +1112,7 @@
             </div>
             <div class="tile-bottom">
               <span class="status-dot ${dotClass}">● ${statusLabel}</span>
-              <span>${post.caption ? '✎' : ''}</span>
+              <span>${(post.caption || post.notes || post.collabs) ? '✎' : ''}</span>
             </div>
           </div>
         `;
@@ -1218,12 +1247,14 @@
           status: 'draft',
           slides: slideIds,
           caption: '',
-          music: { title: '', notes: '' }
+          collabs: '',
+          notes: '',
+          music: { title: '' }
         };
         p.posts.unshift(newPost);
         await saveState();
         await renderGrid();
-        openPostEditor(newPost.id);
+        showToast(slideIds.length > 1 ? `Added ${slideIds.length}-slide carousel` : 'Added post to feed');
       } else {
         for (const f of list) {
           const imgId = await fileToImageId(f);
@@ -1232,7 +1263,9 @@
             status: 'draft',
             slides: [imgId],
             caption: '',
-            music: { title: '', notes: '' }
+            collabs: '',
+            notes: '',
+            music: { title: '' }
           });
         }
         await saveState();
@@ -1244,6 +1277,11 @@
     function normalizeHashtag(raw) {
       const cleaned = raw.trim().replace(/^#+/, '').replace(/[^\p{L}\p{N}_]/gu, '');
       return cleaned ? '#' + cleaned : '';
+    }
+
+    function normalizeCollabHandle(raw) {
+      const cleaned = raw.trim().replace(/^@+/, '').replace(/[^\p{L}\p{N}_.]/gu, '');
+      return cleaned ? '@' + cleaned : '';
     }
 
     function renderHashtagPool() {
@@ -1261,6 +1299,25 @@
         <span class="tag-chip-wrap">
           <button type="button" class="tag-insert-btn" onclick="insertTagToCaption(${idx})">${escapeHtml(tag)}</button>
           <button type="button" class="tag-remove-btn" aria-label="Remove tag" onclick="removeTagFromPool(${idx})">✕</button>
+        </span>
+      `).join('');
+    }
+
+    function renderCollabPool() {
+      const p = getActiveProfile();
+      const pool = p.collabPool || [];
+      document.getElementById('collabPoolCountLabel').textContent = `${pool.length} ${pool.length === 1 ? 'profile' : 'profiles'}`;
+      const container = document.getElementById('collabPoolChips');
+
+      if (!pool.length) {
+        container.innerHTML = `<span style="font-size:11px;color:var(--muted);">No saved collabs yet. Add frequent @profiles above.</span>`;
+        return;
+      }
+
+      container.innerHTML = pool.map((handle, idx) => `
+        <span class="tag-chip-wrap">
+          <button type="button" class="collab-insert-btn" onclick="insertCollabToField(${idx})">${escapeHtml(handle)}</button>
+          <button type="button" class="tag-remove-btn" aria-label="Remove collab" onclick="removeCollabFromPool(${idx})">✕</button>
         </span>
       `).join('');
     }
@@ -1294,6 +1351,28 @@
       renderHashtagPool();
     };
 
+    window.insertCollabToField = (idx) => {
+      const p = getActiveProfile();
+      const handle = p.collabPool?.[idx];
+      if (!handle) return;
+
+      const input = document.getElementById('postCollabs');
+      const current = input.value.trim();
+      const parts = current ? current.split(/[\s,]+/).filter(Boolean) : [];
+      if (!parts.includes(handle)) {
+        parts.push(handle);
+      }
+      input.value = parts.join(', ');
+      showToast(`Added ${handle}`);
+    };
+
+    window.removeCollabFromPool = async (idx) => {
+      const p = getActiveProfile();
+      p.collabPool.splice(idx, 1);
+      await saveState();
+      renderCollabPool();
+    };
+
     async function openPostEditor(postId) {
       const p = getActiveProfile();
       const post = p.posts.find(x => x.id === postId);
@@ -1307,15 +1386,18 @@
       await Promise.all(workingSlides.map(loadImageUrl));
 
       const legacyMusic = [post.music?.title, post.music?.artist].filter(Boolean).join(' • ');
-      const legacyNotes = [post.music?.notes, post.music?.note].filter(Boolean).join('\n');
+      const legacyNotes = post.notes ?? [post.music?.notes, post.music?.note].filter(Boolean).join('\n');
 
       document.getElementById('postStatus').value = post.status || 'draft';
       document.getElementById('postCaption').value = post.caption || '';
+      document.getElementById('postCollabs').value = post.collabs || '';
       document.getElementById('postMusicTitle').value = legacyMusic || '';
-      document.getElementById('postMusicNotes').value = legacyNotes || '';
+      document.getElementById('postNotes').value = legacyNotes || '';
       document.getElementById('poolTagInput').value = '';
+      document.getElementById('poolCollabInput').value = '';
       updateCaptionCounters();
       renderHashtagPool();
+      renderCollabPool();
 
       switchEditorTab('edit');
       renderFilmstrip();
@@ -1376,12 +1458,13 @@
       const slideId = workingSlides[previewSlideIdx] || workingSlides[0];
       const slideUrl = imageCache.get(slideId) || '';
       const musicTitle = document.getElementById('postMusicTitle').value.trim();
-      const musicNotes = document.getElementById('postMusicNotes').value.trim();
+      const collabs = document.getElementById('postCollabs').value.trim();
       const caption = document.getElementById('postCaption').value;
 
-      const musicLine = musicTitle
-        ? `♪ ${escapeHtml(musicTitle)}${musicNotes ? ' • ' + escapeHtml(musicNotes.split('\n')[0]) : ''}`
-        : 'No audio selected';
+      const subLineParts = [];
+      if (collabs) subLineParts.push(`With ${collabs}`);
+      if (musicTitle) subLineParts.push(`♪ ${musicTitle}`);
+      const subLine = subLineParts.length ? escapeHtml(subLineParts.join(' • ')) : 'Feed preview';
 
       document.getElementById('igPreviewCard').innerHTML = `
         <div class="ig-post-head">
@@ -1389,7 +1472,7 @@
             ${avUrl ? `<img class="ig-mini-av" src="${avUrl}" alt="" />` : `<div class="ig-mini-av"></div>`}
             <div>
               <div style="font-size:13px;font-weight:700;">${escapeHtml(p.handle)}</div>
-              <div class="ig-music-pill">${musicLine}</div>
+              <div class="ig-music-pill">${subLine}</div>
             </div>
           </div>
           <span style="font-size:11px;color:var(--muted);">${previewSlideIdx + 1}/${workingSlides.length}</span>
@@ -1450,7 +1533,6 @@
         }
       }
 
-      // Fallback download if Web Share with files isn't supported
       files.forEach((file, idx) => {
         const u = URL.createObjectURL(file);
         const a = document.createElement('a');
@@ -1468,10 +1550,11 @@
 
       const caption = document.getElementById('postCaption').value;
       post.caption = caption;
+      post.collabs = document.getElementById('postCollabs').value.trim();
+      post.notes = document.getElementById('postNotes').value.trim();
       post.slides = [...workingSlides];
       post.music = {
-        title: document.getElementById('postMusicTitle').value.trim(),
-        notes: document.getElementById('postMusicNotes').value.trim()
+        title: document.getElementById('postMusicTitle').value.trim()
       };
       post.status = 'live';
       document.getElementById('postStatus').value = 'live';
@@ -1649,11 +1732,43 @@
       }
     }
 
+    async function addCollabsFromInput() {
+      const input = document.getElementById('poolCollabInput');
+      const rawParts = input.value.split(/[\s,;\n]+/);
+      const p = getActiveProfile();
+      let addedCount = 0;
+
+      for (const part of rawParts) {
+        const handle = normalizeCollabHandle(part);
+        if (handle && !p.collabPool.includes(handle)) {
+          p.collabPool.push(handle);
+          addedCount++;
+        }
+      }
+
+      if (addedCount > 0) {
+        input.value = '';
+        await saveState();
+        renderCollabPool();
+        showToast(`Saved ${addedCount} ${addedCount === 1 ? 'collab' : 'collabs'}`);
+      } else {
+        showToast('Enter a valid @profile');
+      }
+    }
+
     document.getElementById('addPoolTagBtn').addEventListener('click', addTagsFromInput);
     document.getElementById('poolTagInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
         addTagsFromInput();
+      }
+    });
+
+    document.getElementById('addPoolCollabBtn').addEventListener('click', addCollabsFromInput);
+    document.getElementById('poolCollabInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addCollabsFromInput();
       }
     });
 
@@ -1680,9 +1795,10 @@
       post.status = document.getElementById('postStatus').value;
       post.slides = [...workingSlides];
       post.caption = document.getElementById('postCaption').value;
+      post.collabs = document.getElementById('postCollabs').value.trim();
+      post.notes = document.getElementById('postNotes').value.trim();
       post.music = {
-        title: document.getElementById('postMusicTitle').value.trim(),
-        notes: document.getElementById('postMusicNotes').value.trim()
+        title: document.getElementById('postMusicTitle').value.trim()
       };
       const planned = p.posts.filter(x => x.status !== 'live');
       const live = p.posts.filter(x => x.status === 'live');
@@ -1710,7 +1826,7 @@
       const name = document.getElementById('newNameInput').value.trim() || handle;
       const id = 'p_' + Date.now();
       appState.profiles.push({
-        id, handle, name, bio: '', avatarId: null, hashtagPool: [], posts: []
+        id, handle, name, bio: '', avatarId: null, hashtagPool: [], collabPool: [], posts: []
       });
       appState.activeProfileId = id;
       document.getElementById('newHandleInput').value = '';
